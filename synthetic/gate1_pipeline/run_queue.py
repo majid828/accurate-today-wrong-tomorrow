@@ -118,6 +118,9 @@ def run_queue(jobs: list[dict], gpus: list[str], per_gpu: int, log_dir: Path, po
                     n_fail += 1
                     with open(log_dir / "failed.txt", "a") as f:
                         f.write(f"{time.strftime('%Y-%m-%d %H:%M')} {job['name']} exit {rc}\n")
+                    if n_fail <= 2:     # show why, for the first failures
+                        tail = (log_dir / f"{job['name']}.log").read_text(errors="replace").strip().splitlines()[-6:]
+                        print("    " + "\n    ".join(tail), flush=True)
                 done = n_ok + n_fail
                 el = time.time() - t0
                 eta = el / done * (len(todo) + len(running)) if done else float("nan")
