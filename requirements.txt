@@ -8,5 +8,6 @@ netcdf4
 matplotlib
 ruamel.yaml
 tqdm
+statsmodels
 pytest
 neuralhydrology==1.13.0

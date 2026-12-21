@@ -108,6 +108,48 @@ The rule is implemented in `analyse_gate1.py`, using `oc_simulation.analyse` and
   from the seed median, and ensembles by stress, accuracy and at random. They are computed later and
   compared one at a time with Holm correction.
 
+### 6a. Secondary definitions (added 21 Dec 2026, before any outcome was computed)
+
+Implemented in `gate1_pipeline/secondary_gate1.py`, from the outputs of `evaluate_shifts.py`,
+`run_baselines.py`, `decompose.py` and `analyse_gate1.py`. Every comparison uses the primary rule's
+equally accurate seeds, within-pair Spearman correlations and crossed bootstrap (2,000 replicates,
+bootstrap seed 2028) at the primary rule's interval level, and every baseline is oriented so that
+larger is better.
+
+- **Water balance:** minus the absolute relative error of total flow over the training years
+  (1983-2004), model against noisy observations.
+- **Input-gradient norm:** minus the mean, over 100 days drawn once from the training years (seed 2027,
+  the same days for every model and catchment), of the Frobenius norm of the gradient of the day's
+  normalised prediction with respect to its normalised 730-day input window.
+- **Elasticity plausibility:** the model's precipitation elasticity of mean flow (rain x 1.1 over the
+  training years) and temperature sensitivity (temperature + 1 C, fraction per C), against the values
+  from interannual variability of the noisy record (water years Oct 1983 - Sep 2004, OLS of relative
+  annual flow anomalies on relative rain and temperature anomalies). Baseline: minus the Euclidean
+  distance of the two differences, each divided by the OLS standard error of the observed value.
+- **Ensemble deviation:** minus the RMSE between a model's future-period flow and the daily median of the
+  equally accurate seeds' flows, divided by the SD of that median. It uses unlabelled future inputs.
+- **Compute-matched selections:** per pair, the future NSE of the mean flow of the stress top 5 (lowest S;
+  ties to higher validation NSE), the accuracy top 5 (highest validation NSE; ties to lower S),
+  1,000 random fives (seed 2028) and all equally accurate seeds. Tested: stress top 5 minus accuracy top 5;
+  the stress top 5's percentile among the random fives minus 0.5; stress top 5 minus all seeds
+  (bootstrap over catchments).
+- **Violation decomposition:** the battery is run on the mean of all the configuration's evaluated seeds,
+  at every 5th placement of each catchment and test (10 of 50); its violations are the shared part, and
+  the mean member violation at the same placements minus it is the seed-specific part. Tested: each part
+  greater than 0 (one-sided, bootstrap over catchments).
+- **Holm family**, per configuration: S against each of the four baselines, S_P against validation NSE,
+  the three selection tests and the two decomposition tests (two-sided bootstrap p-values, one-sided for
+  the decomposition).
+- **Secondary outcomes**, a second Holm family: S against validation NSE with the outcome replaced by
+  KGE, RMSE, or the absolute error in the projected change of mean flow or of the 5th percentile of daily
+  flow (model change from the historical to the shifted test period, minus the noise-free generator's,
+  over the generator's historical value).
+- **Also reported:** H1 per shift; a mixed model OOD error ~ S + ID error + shift with a random intercept
+  per catchment (1 - NSE, kept seeds, S standardised); regret of choosing the top 1 and top 5 by S or by
+  validation NSE; AUROC of S and of validation NSE for catastrophic failure (test NSE in the historical
+  period minus future NSE above 0.2), pooled over kept seeds and pairs.
+- **Flow percentiles:** "Q5" is the 5th percentile of daily flow (low flow) and "Q95" the 95th (high flow).
+
 ## 7. Known limit, stated now
 
 When seed effects are strongly shared across catchments (shared variance 0.5 in the simulation), the rule
@@ -154,3 +196,15 @@ SHA-256 prefixes of the files this file refers to, at registration:
   `tests/test_configs.py` checks the configs against NeuralHydrology (b36e5ef9a964a15b).
   `run_queue.py` prints the end of the log of the first failed jobs (355d86f3e6590ede). No model had
   been trained. No rule changed.
+- 21 Dec 2026, addition (secondary, not deciding): section 6a fixes the definitions of the secondary
+  analyses before any outcome was computed. New: `gate1_pipeline/secondary_gate1.py` (cfcfbe785b04561b),
+  `run_baselines.py` (f665f7a7a7bc18d8), `decompose.py` (ca7c238f3c2376e5), tests
+  `tests/test_secondary_gate1.py` (1c278fc2e3efd481). `evaluate_shifts.py` (5b248c540d8e0217) also
+  writes RMSE, KGE, flow statistics, the training-years water-balance error and each run's daily
+  simulations; it clips simulated flow at zero as NeuralHydrology does before its NSE, so test NSE is
+  unchanged. `nh_wrapper.py` (8a3112c71014c7dd) gains whole-period runs, input gradients and an
+  ensemble model; `run_queue.py` (42eaf24a97ce6018) gains the baselines and decompose steps.
+  `analyse_gate1.py`, `stress_tests.py` and the primary rule are unchanged.
+- 21 Dec 2026, operational: `ist.py` (d385a064772f9547), the domain-general battery and data-derived
+  recipes for later phases; `tests/test_ist.py` (999e8394d049f5c5) checks that it reproduces
+  `stress_tests.run_battery` exactly. Not used by Gate 1.

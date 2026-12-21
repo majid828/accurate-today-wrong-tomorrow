@@ -51,6 +51,11 @@ python run_queue.py evaluate --phase0 $PHASE0 --gpus 0 1 --per-gpu 4
 python run_queue.py battery --phase0 $PHASE0 --gpus 0 1 --per-gpu 2 --first 2 --limit 2 --battery-dir battery_timing
 python run_queue.py battery --phase0 $PHASE0 --gpus 0 1 --per-gpu 2
 python analyse_gate1.py --outcomes gate1_outcomes.csv --battery battery/ --oc ../results/oc_full_summary.csv --out gate1_result/
+# secondary analyses (reported, not deciding; DECISIONS.md section 6a)
+python run_queue.py baselines --phase0 $PHASE0 --gpus 0 1 --per-gpu 4
+python run_queue.py decompose --phase0 $PHASE0 --gpus 0 1 --per-gpu 1
+python secondary_gate1.py --primary gate1_result/ --outcomes gate1_outcomes.csv --battery battery/ \
+    --baselines baselines/ --sims sims/ --decomp decomp/ --phase0 $PHASE0 --out gate1_secondary/
 ```
 
 Each job gets one GPU (`CUDA_VISIBLE_DEVICES`); `--per-gpu` jobs share it. The queue prints each job as it

@@ -9,6 +9,11 @@ Day t is predicted from the seq_length days that end on t, starting from a zero 
 NeuralHydrology's tester predicts with predict_last_n = 1. So each output day costs one full window; the
 battery is meant for a GPU (device="cuda:0"). The base run of a set of placements is cached, because the
 battery repeats it for every pulse size.
+
+Also used by the secondary analyses: simulate_period (a whole period, optionally with scaled rain or
+warmer temperature, for the model's elasticities), input_gradient_norm (the norm of the gradient of a
+prediction with respect to its input window), and EnsembleModel (the mean of several runs, whose stress
+responses give the shared part of the violations).
 """
 from __future__ import annotations
 
@@ -131,6 +136,69 @@ class NHModel:
             y = self._last_step(np.ascontiguousarray(Xw), xs).reshape(len(ls), B)
             Q[self.warmup + ls] = y * self.y_scl + self.y_cen
         self._cache[key] = Q
-        if len(self._cache) > self._cache_size:
+        while len(self._cache) > self._cache_size:
             self._cache.popitem(last=False)
         return Q.copy()
+
+    # ---------------------------------------------------------------------------------------------
+    def simulate_period(self, inputs: dict, cat, start: int, end: int, p_scale: float = 1.0,
+                        t_add: float = 0.0) -> np.ndarray:
+        """Daily flow on days start..end-1 (indices into inputs) for the catchments in cat, with rain
+        multiplied by p_scale and temperature raised by t_add over the whole record."""
+        cat = np.asarray(cat)
+        idx = np.arange(start - self.warmup, end)
+        P = inputs["P"][idx][:, cat].astype(float) * p_scale
+        T = inputs["T"][idx][:, cat].astype(float) + t_add
+        Re = inputs["Re"][idx][:, cat].astype(float)
+        return self.simulate(cat, np.full(len(cat), start), P, T, Re)[self.warmup:]
+
+    def input_gradient_norm(self, inputs: dict, cat, t_end, batch: int = 256) -> np.ndarray:
+        """For each window ending on day t_end[i] in catchment cat[i]: the Frobenius norm of the gradient of
+        the (normalised) prediction for that day with respect to the (normalised) input window."""
+        cat, t_end = np.asarray(cat), np.asarray(t_end)
+        self._check(cat)
+        idx = t_end[:, None] - self.warmup + np.arange(self.seq)[None, :]          # (m, seq)
+        Z = np.stack([(inputs[k][idx, cat[:, None]] - self.x_cen[INPUT_NAMES[k]]) / self.x_scl[INPUT_NAMES[k]]
+                      for k in ("P", "T", "Re")], axis=-1)
+        order = [list(INPUT_NAMES.values()).index(v) for v in self.dyn]
+        Z = np.ascontiguousarray(Z[..., order]).astype(np.float32)
+        out = np.empty(len(cat))
+        # cuDNN computes LSTM gradients only in training mode; its native kernel does so in eval mode
+        with torch.backends.cudnn.flags(enabled=False):
+            for s in range(0, len(cat), batch):
+                X = torch.from_numpy(Z[s:s + batch]).to(self.device).requires_grad_(True)
+                data = {"x_d": {v: X[..., j:j + 1] for j, v in enumerate(self.dyn)}}
+                if self.x_s is not None:
+                    data["x_s"] = torch.from_numpy(self.x_s[cat[s:s + batch]]).to(self.device)
+                y = self.model(data)["y_hat"][:, -1, 0]
+                (g,) = torch.autograd.grad(y.sum(), X)
+                out[s:s + len(X)] = g.flatten(1).norm(dim=1).detach().cpu().numpy()
+        return out
+
+
+class EnsembleModel:
+    """The mean of several models' outputs, with the stress-test interface. A pulse response of the
+    ensemble is the mean of its members' responses, so its violations are the shared part (DECISIONS.md)."""
+
+    def __init__(self, members: list):
+        self.members = members
+        self.warmup = max(m.warmup for m in members)
+        self.basins = members[0].basins
+        self.trained = set.intersection(*(m.trained for m in members))
+        self._cache: OrderedDict = OrderedDict()
+
+    def simulate(self, cat, t0, P, T, Re):
+        key = hashlib.sha1(b"".join(np.ascontiguousarray(a).tobytes() for a in (cat, t0, P, T, Re))).hexdigest()
+        if key in self._cache:
+            return self._cache[key].copy()
+        out = None
+        for m in self.members:
+            w = self.warmup - m.warmup                   # members with a shorter warm-up skip the first rows
+            q = m.simulate(cat, t0, P[w:], T[w:], Re[w:])
+            q = np.vstack([np.full((w, q.shape[1]), np.nan), q]) if w else q
+            out = q if out is None else out + q
+        out /= len(self.members)
+        self._cache[key] = out
+        while len(self._cache) > 2:
+            self._cache.popitem(last=False)
+        return out.copy()

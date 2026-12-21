@@ -13,6 +13,7 @@ dependencies:
   - matplotlib
   - ruamel.yaml
   - tqdm
+  - statsmodels       # mixed-effects model of the secondary analyses
   - pytest
   - pip
   - pip:
