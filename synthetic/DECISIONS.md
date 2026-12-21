@@ -4,8 +4,8 @@ Majid Hussain Shah, 21 December 2026.
 
 These are the rules for Gate 1 (seed-level test on synthetic catchments). They were fixed after the Phase 0
 checks on the true generator and the simulation of the decision rule, and before any stage-A model was
-trained or any stage-A outcome was seen. It is committed together with the code listed at the end, and
-that commit is tagged `gate1-prereg`. A change after this date goes in the change log at the bottom, with
+trained or any stage-A outcome was seen. It was committed together with the code listed at the end in
+commit `dbc21e863c018e0b64f5ce3e7fc592190dd5b9a5` (short `dbc21e8`), the first commit of this repository. A change after this date goes in the change log at the bottom, with
 its date and reason, and only before the stage-A outcomes are looked at.
 
 ## 1. Data
@@ -116,7 +116,8 @@ seed effects are shared in real regional LSTMs is not known in advance.
 
 ## 8. Code
 
-Registered by the git tag `gate1-prereg` (`git show gate1-prereg`). Paths are relative to `synthetic/`.
+Registered by commit `dbc21e8` (`git show dbc21e8:synthetic/DECISIONS.md` prints the registered version).
+Paths are relative to `synthetic/`.
 
 SHA-256 prefixes of the files this file refers to, at registration:
 
@@ -137,3 +138,5 @@ SHA-256 prefixes of the files this file refers to, at registration:
 ## Change log
 
 - 21 Dec 2026: first version.
+- 21 Dec 2026, clerical: the registration is identified by commit `dbc21e8` instead of the tag
+  `gate1-prereg`, which could not be pushed. No rule changed.

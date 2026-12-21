@@ -56,8 +56,9 @@ CUDA version before `neuralhydrology` if the default one does not see the GPU.
 ## Pre-registration
 
 `synthetic/DECISIONS.md` fixes the scored tests, the scores, the decision rule, the seed count and the rule
-that sets the confidence level. The commit that adds it is tagged `gate1-prereg`. Any later change is
-recorded in its change log, with date and reason, before stage-A outcomes are analysed.
+that sets the confidence level. It was registered in commit `dbc21e8` (21 December 2026), before any model
+was trained; `git show dbc21e8:synthetic/DECISIONS.md` prints that version. Any later change is recorded in
+its change log, with date and reason, before stage-A outcomes are analysed.
 
 ## Building the paper
 
