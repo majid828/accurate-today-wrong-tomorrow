@@ -146,3 +146,11 @@ SHA-256 prefixes of the files this file refers to, at registration:
   on half-noise shifts (1854e2ed83524253); `run_battery.py` likewise takes the run's
   own noise level and writes its table only when complete (169208988c231f43). No model
   had been trained. No rule changed.
+- 21 Dec 2026, operational: NeuralHydrology 1.13.0 turns on its plateau learning-rate scheduler whenever
+  early stopping is on, and then requires `patience_dynamic_learning_rate` and
+  `factor_dynamic_learning_rate`; without them every training stopped at start-up. `make_configs.py`
+  now sets the patience to 30, the epoch limit, so the scheduler can never lower the rate and training
+  keeps the registered constant learning rate of 1e-3 (04ce914d4ac19068). New test
+  `tests/test_configs.py` checks the configs against NeuralHydrology (b36e5ef9a964a15b).
+  `run_queue.py` prints the end of the log of the first failed jobs (355d86f3e6590ede). No model had
+  been trained. No rule changed.

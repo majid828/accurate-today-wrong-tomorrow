@@ -13,6 +13,7 @@ dynamic_inputs:
 early_stopping: true
 epochs: 30
 experiment_name: gate1_regional_A_seed001
+factor_dynamic_learning_rate: 0.5
 head: regression
 hidden_size: 64
 initial_forget_bias: 3
@@ -29,6 +30,7 @@ num_workers: 4
 optimizer: Adam
 output_activation: linear
 output_dropout: 0.4
+patience_dynamic_learning_rate: 30
 patience_early_stopping: 5
 predict_last_n: 1
 run_dir: /path/to/gate1/runs

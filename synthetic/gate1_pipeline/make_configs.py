@@ -42,6 +42,11 @@ def base_config(data_dir: Path, run_dir: Path) -> dict:
         "save_validation_results": False,
         "save_weights_every": 1,
         "early_stopping": True, "patience_early_stopping": 5, "minimum_epochs_before_early_stopping": 5,
+        # NeuralHydrology 1.13.0 switches on its plateau learning-rate scheduler whenever early stopping is on
+        # (Config.dynamic_learning_rate returns early_stopping) and then requires these two keys. A patience
+        # equal to the epoch limit means the scheduler can never lower the rate, so training keeps the
+        # registered constant learning rate of 1e-3. The factor is required but never applied.
+        "patience_dynamic_learning_rate": 30, "factor_dynamic_learning_rate": 0.5,
         "model": "cudalstm", "head": "regression", "output_activation": "linear",
         "initial_forget_bias": 3, "output_dropout": 0.4,
         "optimizer": "Adam", "loss": "NSE", "learning_rate": 0.001,
