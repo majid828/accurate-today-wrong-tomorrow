@@ -1,0 +1,139 @@
+# Gate 1 decisions, fixed before any model is trained
+
+Majid Hussain Shah, 21 December 2026.
+
+These are the rules for Gate 1 (seed-level test on synthetic catchments). They were fixed after the Phase 0
+checks on the true generator and the simulation of the decision rule, and before any stage-A model was
+trained or any stage-A outcome was seen. It is committed together with the code listed at the end, and
+that commit is tagged `gate1-prereg`. A change after this date goes in the change log at the bottom, with
+its date and reason, and only before the stage-A outcomes are looked at.
+
+## 1. Data
+
+- 100 synthetic HBV catchments (generator seed 2027), daily 1980–2019. Training 1983–2004,
+  validation 2005–2009, test 2010–2019.
+- Shifts: S1 (precipitation × 0.85, temperature + 3 °C), S2 (wet days above the training 90th
+  percentile × 1.2), S3 (seasons shifted by 30 days).
+- **Noise: the primary level decides.** Precipitation log-normal error SD 0.15, 10% of wet days moved one
+  day later; temperature error SD 1 °C; streamflow log-normal error SD 0.10; static attributes with
+  20% error; BETA and PERC hidden from the models.
+- The half-noise level is a sensitivity check only: regional configuration A, 40 seeds, analysed with the
+  same rule and reported, never used for the decision.
+- Models see the noisy inputs. The stress tests use the same noisy historical inputs. The outcome is
+  NSE against the noisy streamflow (true flow plus the same streamflow error) in 2010–2019 under each
+  shift.
+- Data are rebuilt with `prepare_phase0.py` (placement seed 1, 50 placements per catchment and test).
+- The full-size decision-rule simulation writes `results/oc_full.csv` and `results/oc_full_summary.csv`;
+  the analysis reads the summary.
+
+## 2. Models
+
+One-layer LSTM in NeuralHydrology:
+- Configuration A has 64 units; configuration B has 128.
+- Sequence 730 days, NSE loss, Adam with learning rate 1e-3, batch 256, output dropout 0.4, at most 30
+  epochs, early stopping with patience 5.
+- The epoch is chosen by median validation NSE.
+- Regional models use all 100 catchments with 10 static attributes. Local models use the five catchments
+  in `basins_local5.txt` (syn010, syn030, syn054, syn060, syn094).
+
+**Seeds: 40** (seeds 1–40). With 20 seeds the simulation gave stage-A power below 0.8 at a true Δρ of 0.3
+(0.445 in the worst setting).
+
+## 3. Scored tests
+
+A test is scored only if the true generator passes it at 99% of placements or more
+(`results/validity_check.csv`).
+
+| Item | Test | Pass if | Truth passes |
+|---|---|---|---|
+| 1 | T1 conservation, small snow-free pulse | returned fraction ≤ 1.001 (physical bound) | 100% |
+| 2 | T4 rain sign, four pulse sizes | negative response mass / pulse ≤ 0.01 | 100% |
+| 3 | T6_snowfree, 120-day dry spell, flow receding, no day ≤ 1 °C in the previous 90 days | rise above running minimum ≤ 0.01 × mean flow | 100% |
+| 4 | T3_end fading memory, four pulse sizes | mean \|r\| over days 701–730 ≤ 0.05 × peak \|r\| | 100% |
+| 5 | T8 magnitude, pulse pair at the 90th percentile | max(0, R(α) − R(2α))/α ≤ 0 | 100% |
+| 6 | T7 warm spell, +3 °C for 10 days | snow-free: total ≤ 0; snowy: total ≤ 0.02 × mean annual flow | 100% / 99.85% |
+
+Not scored, because the true generator fails them:
+- T1 against the runoff ratio plus a calibrated margin: 72% in the worst catchment.
+- T3_growth (39.2%) and T3_tail (51.3%).
+- T6 with 30 days above freezing (98.86%, 14 snowmelt catchments).
+
+T3_end and T6_snowfree replace T3 and T6. Both were defined from the true generator alone.
+
+## 4. Scores
+
+- **S:** for each catchment, each item's mean violation is ranked across the seeds of one configuration
+  (mid-ranks, 1 = fewest violations), and the ranks of items 1–6 are averaged. Lower is better.
+- **S_P:** items 1–5.
+- **S_nm** depends on the shift:
+  - S1: items 1, 2, 4 and 5.
+  - S2: items 1, 2, 3, 4 and 6, with items 2 and 4 on small pulses only.
+  - S3: all items.
+
+## 5. Decision rule
+
+- **Equally accurate:** seeds within 0.02 validation NSE of the best, per configuration and catchment.
+  All seeds are used if fewer than 10 qualify.
+- **Correlations:** Spearman within each catchment–shift pair, oriented so larger is better
+  (ρ(S) is minus the correlation of S with future NSE).
+- **Δρ** is the mean over pairs of ρ(S) − ρ(val).
+- **Interval:** crossed bootstrap over seeds and catchments, 2,000 replicates, mid-ranks, bootstrap seed
+  2027.
+- **Interval level:** 95% if the full-size simulation (500 replicates × 1,000 draws) gives coverage
+  ≥ 0.93 in every setting at 40 seeds. Otherwise, the smaller of 97.5% and 99% whose coverage is ≥ 0.95.
+  The chosen level's false-pass rate at Δρ = 0 must be ≤ 0.05. The reduced run gave coverage of 0.935
+  at 95% and 0.965 at 97.5%. The full-size run must finish before any stage-A outcome is analysed.
+- **Pass:** for regional configuration A, Δρ ≥ 0.2, the interval above 0, and ρ(S) > ρ(val) in at least
+  60% of pairs. Configuration B must confirm with Δρ > 0 and its interval above 0.
+- **Fail:** the interval includes 0, or Δρ < 0.1.
+- **Inconclusive:** anything else. Then run stage B once, and apply the same rule to stages A and B pooled:
+  - Regional seeds 41–80, for both configurations.
+  - Local models for the 15 further catchments in `basins_stageB_new15.txt`, seeds 1–40, both sizes.
+  - Inconclusive after stage B counts as not passed.
+- **Claim A** if S_nm, pooled over the S1 and S2 pairs, has Δρ > 0 with its interval above 0. Otherwise
+  claim B.
+
+The rule is implemented in `analyse_gate1.py`, using `oc_simulation.analyse` and `oc_simulation.decide`.
+
+## 6. Reported, not deciding
+
+- Local models and the half-noise runs.
+- Spread (H1), for local and regional models:
+  - the median across pairs of the across-seed SD of future NSE (threshold 0.05);
+  - the median across catchments of the across-seed coefficient of variation of the water returned by
+    a small pulse (threshold 0.2).
+  - If both fall below their thresholds, regional seeds do not differ enough, and architecture and zoo
+    levels carry the claim.
+- Secondary baselines and ensembles of five: water-balance error, input-gradient norm, elasticity, distance
+  from the seed median, and ensembles by stress, accuracy and at random. They are computed later and
+  compared one at a time with Holm correction.
+
+## 7. Known limit, stated now
+
+When seed effects are strongly shared across catchments (shared variance 0.5 in the simulation), the rule
+fails a true Δρ of 0.3 at stage A in 17% of replicates even with 40 seeds (97.5% level). How strongly
+seed effects are shared in real regional LSTMs is not known in advance.
+
+## 8. Code
+
+Registered by the git tag `gate1-prereg` (`git show gate1-prereg`). Paths are relative to `synthetic/`.
+
+SHA-256 prefixes of the files this file refers to, at registration:
+
+| SHA-256 (first 16) | File |
+|---|---|
+| a94cd9a8b69412f2 | generator.py |
+| cec2d1c0a8db3c3f | stress_tests.py |
+| b574c36774b9a45c | oc_simulation.py |
+| 21106e39102c1549 | prepare_phase0.py |
+| 70817285cf62fd8a | gate1_pipeline/make_configs.py |
+| 72fa268d9a9dac75 | gate1_pipeline/evaluate_shifts.py |
+| 258cb16f8e42956d | gate1_pipeline/nh_wrapper.py |
+| e0bac61332c801a9 | gate1_pipeline/run_battery.py |
+| 661d1d7028216fe5 | gate1_pipeline/analyse_gate1.py |
+| e29c1a345911d193 | tests/test_phase0.py |
+| 0b4a6b0b70efa8cc | tests/test_analyse_gate1.py |
+
+## Change log
+
+- 21 Dec 2026: first version.

@@ -1,0 +1,65 @@
+batch_size: 256
+clip_gradient_norm: 1
+clip_targets_to_zero:
+- qobs
+data_dir: 
+  /path/to/phase0_data/primary/hist
+dataset: generic
+device: cuda:0
+dynamic_inputs:
+- prcp
+- tmean
+- srad
+early_stopping: true
+epochs: 30
+experiment_name: gate1_regional_A_seed001
+head: regression
+hidden_size: 64
+initial_forget_bias: 3
+learning_rate: 0.001
+log_interval: 5
+log_n_figures: 0
+log_tensorboard: false
+loss: NSE
+metrics:
+- NSE
+minimum_epochs_before_early_stopping: 5
+model: cudalstm
+num_workers: 4
+optimizer: Adam
+output_activation: linear
+output_dropout: 0.4
+patience_early_stopping: 5
+predict_last_n: 1
+run_dir: /path/to/gate1/runs
+save_validation_results: false
+save_weights_every: 1
+seed: 1
+seq_length: 730
+static_attributes:
+- p_mean
+- pet_mean
+- aridity
+- frac_snow
+- high_prec_freq
+- t_mean_obs
+- fc
+- lp
+- k1
+- tau_s
+target_variables:
+- qobs
+test_basin_file: 
+  /path/to/phase0_data/basins_all.txt
+test_end_date: 31/12/2019
+test_start_date: 01/01/2010
+train_basin_file: 
+  /path/to/phase0_data/basins_all.txt
+train_end_date: 31/12/2004
+train_start_date: 01/01/1983
+validate_every: 1
+validate_n_random_basins: 100
+validation_basin_file: 
+  /path/to/phase0_data/basins_all.txt
+validation_end_date: 31/12/2009
+validation_start_date: 01/01/2005

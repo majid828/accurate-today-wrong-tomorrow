@@ -1,0 +1,511 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[super,compress]{cite}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage[mathlines]{lineno}
+
+\linespread{1.15}
+\setlength{\parskip}{3pt}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}[proposition]{Lemma}
+\newcommand{\Snm}{S_{\mathrm{nm}}}
+\newcommand{\SP}{S_{\mathrm{P}}}
+\newcommand{\taurec}{\tau_{\mathrm{rec}}}
+\makeatletter\newcommand{\inputrows}[1]{\@@input #1 }\makeatother   % \input that works inside tabular
+% text in grey brackets is filled in from the experiments
+\newcommand{\pending}[1]{{\color{black!55}[\,#1\,]}}
+
+\begin{document}
+\linenumbers
+
+\begin{center}
+{\LARGE\bfseries Accurate today, wrong tomorrow: label-free stress tests\\[3pt]
+predict which learned dynamical models fail under shift}\\[14pt]
+{\large Majid Hussain Shah}\\[4pt]
+{\small Department of Geological Sciences, The University of Alabama, Tuscaloosa, AL, USA}\\[2pt]
+{\small Correspondence: \pending{email}}\\[8pt]
+{\small\color{black!55} Draft of 21 December 2026, for \emph{Nature Machine Intelligence} (Article). Text in grey
+brackets is filled in from the experiments.}
+\end{center}
+% Co-authors and their roles to be agreed.
+
+\begin{abstract}
+\noindent Machine-learning models of dynamical systems are chosen by their accuracy on historical data, yet
+equally accurate models, even ones that differ only in their random seed, can diverge once conditions change.
+Here we test whether such failures can be predicted in advance and without labels. We probe each trained model
+with controlled inputs (a pulse of rain, a dry spell, a warm spell) and check whether its responses respect
+conservation, sign, memory and magnitude constraints that the real system obeys. The violations form a stress
+score that needs no future data. Across \pending{N} models of \pending{100 synthetic and 531 real} river
+catchments and of electricity demand, the stress score ranks failure under distribution shift better than
+validation accuracy (\pending{$\rho$ versus $\rho$}), deep-ensemble disagreement and agreement-based estimators,
+down to the level of random seeds\pending{, even when tests resembling the shift are removed}. Training with
+the same tests reduces failure by \pending{Y}\%.
+\end{abstract}
+
+%==================================================================================================
+\section*{Main}
+%==================================================================================================
+
+Learned models now rival process-based models for many dynamical systems. In hydrology, long short-term memory
+(LSTM) networks trained on hundreds of catchments predict daily streamflow better than calibrated conceptual
+models~\cite{kratzert2019}, and they are starting to be used to study the effects of climate
+change~\cite{martel2025}. Such models are selected, and trusted, because of their accuracy on held-out
+historical data. That practice has a blind spot. A training pipeline can return many models that fit the
+historical record equally well but behave differently elsewhere, a property D'Amour and colleagues called
+underspecification~\cite{damour2022}. For a model that will be run in a warmer climate, `elsewhere' is exactly
+where it will be used.
+
+Hydrologists have begun to document the consequences. LSTM rainfall--runoff models can respond implausibly to
+warming or to perturbed forcing even when their historical skill is
+excellent~\cite{wi2024,martel2025,baste2025,tapia2026,courvoisier2025,duong2025}. Data-derived impulse responses
+and other functional diagnostics expose some of this behaviour~\cite{kirchner2024,kirchner2026,bayati2026}, and
+dynamical tests have been used to probe a deep-learning weather model beyond its forecast error~\cite{hakim2024}.
+In a controlled ocean testbed, skill in distribution did not predict how well models
+transferred~\cite{zhang2026ocean}. These studies show that implausible behaviour exists. They do not tell a
+practitioner which of several equally accurate models will fail, and none of them tests a diagnostic as a
+predictor of out-of-distribution error across many models.
+
+Machine learning does offer ways to anticipate out-of-distribution performance. Across many models,
+out-of-distribution accuracy often rises linearly with in-distribution accuracy~\cite{miller2021}, and the
+agreement between models on unlabelled shifted data can estimate their accuracy there~\cite{baek2022}; deep
+ensembles and Monte Carlo dropout turn disagreement into uncertainty~\cite{lakshminarayanan2017,gal2016}. These
+estimators need inputs from the shifted distribution, and the
+ensemble methods reduce variance without saying which member, or which configuration, to trust. Behavioural
+testing, which checks a model against expected input--output relations rather than against labels, has worked
+well for language models~\cite{ribeiro2020}, but it has not been used to predict how models of dynamical systems
+fail.
+
+Here we ask whether a model's response to controlled interventions predicts how it will fail. We probe each
+trained model with inputs that it may never have seen in that form, such as a single pulse of rain, a long dry
+spell or a short warm spell, and compare its response with constraints that the real system must obey. A
+catchment cannot return more water than it receives, rain cannot reduce streamflow, the effect of a pulse must
+fade, and flow cannot rise when nothing comes in. The violations, combined into a stress score, are computed from
+historical inputs alone. We test whether, among models that are equally accurate on validation data, the stress
+score ranks error under distribution shift better than validation accuracy and better than the label-free
+estimators above. To keep the test honest, every decision rule was fixed, and its behaviour simulated, before any
+model was trained, and every constraint was checked against a system whose truth is known.
+\pending{One or two sentences on the main findings, after Gates 1--3.}
+
+%==================================================================================================
+\section*{Results}
+%==================================================================================================
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, text width=3.25cm, minimum height=1.9cm, font=\small,
+              inner sep=4pt, fill=black!4},
+  arr/.style={-{Stealth[length=2mm]}, black!70, thick}]
+\node[box] (a) {\textbf{Train}\\[2pt] many models, all equally accurate on the past};
+\node[box, right=0.55cm of a] (b) {\textbf{Probe}\\[2pt] rain pulse, dry spell, warm spell on historical inputs};
+\node[box, right=0.55cm of b] (c) {\textbf{Check}\\[2pt] conservation, sign, memory, magnitude $\rightarrow$ stress score $S$};
+\node[box, right=0.55cm of c] (d) {\textbf{Predict}\\[2pt] which models fail under shift, with no future data};
+\draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+\node[anchor=north west, font=\bfseries] at ([xshift=-0.35cm, yshift=0.5cm]a.north west) {a};
+\node[draw, dashed, black!45, text width=15.2cm, align=left, font=\small\color{black!55}, inner sep=6pt,
+      below=0.45cm of a.south west, anchor=north west]
+  {[\,\textbf{b}, Two seeds of one LSTM configuration with the same validation NSE: hydrographs, responses to a
+  rain pulse and to a warm spell. \textbf{c}, Their streamflow under shift S1. \textbf{d}, Across-seed spread of
+  future NSE and of the water returned by a pulse, for all catchments.\,]};
+\end{tikzpicture}
+\caption{\textbf{Interventional stress tests.} \textbf{a}, The procedure. A model is probed with controlled
+inputs placed in its historical forcing, and the difference between its perturbed and unperturbed outputs is
+compared with constraints that the true system obeys. The violations form a label-free stress score.
+\pending{\textbf{b}--\textbf{d}, after the Gate~1 runs.}}
+\label{fig:concept}
+\end{figure}
+
+\subsection*{Constraints must be checked against the truth before they are used}
+
+A stress test is useful only if the real system passes it. We therefore ran every candidate test on the
+generator of 100 synthetic catchments, restarting the generator from its true state at each placement (83,233
+paired runs; Methods). Several constraints that look physically obvious failed on the truth (Extended Data
+Table~\ref{tab:validity}).
+
+The conservation test as first planned compared the water returned by a small pulse with the catchment's
+long-term runoff ratio plus a margin. A single pulse could, however, return nearly all of itself. With a margin
+of 0.68 above the runoff ratio, the true model still broke the bound at 28\% of placements in its worst
+catchment. Only the physical bound, that no more than the pulse itself can come back, held at every placement.
+The fading-memory test as first stated, that the size of the response must not grow again after its peak,
+failed at 61\% of placements, probably because a pulse produces a fast response and later a delayed one through
+the slow store or snow. A weaker version, which requires only that the response has died away by the end of a
+two-year window, held everywhere. Finally, flow rose during dry spells in 14 catchments, whose median snow
+fraction was 0.48; restricting the dry-spell test to periods with no day at or below 1\,$^\circ$C in the previous
+90 days removed every such case.
+
+Six tests passed at 99\% of placements or more and make up the stress score used throughout (Methods). Without
+this check, the score would have penalised correct physics in many catchments. We expect the same to hold for
+real systems, which is why, on real data, every data-derived constraint is checked on half of the training years
+before any out-of-distribution result is seen (Methods).
+
+\subsection*{Equally accurate models respond differently to the same intervention}
+
+\pending{H1: across 40 seeds of each regional configuration, the median across-seed SD of future NSE and the
+coefficient of variation of the water returned by a small pulse; local models alongside. Fig.~\ref{fig:concept}b--d.}
+
+\subsection*{Stress scores predict which seeds fail under shift}
+
+We trained 40 seeds of two regional LSTM configurations (64 and 128 units) on the 100 synthetic catchments, and
+five local models per seed, and evaluated every seed under three shifts: a warmer and drier climate (S1), more
+intense extremes (S2) and a 30-day shift of the seasons (S3). The decision rule, the number of seeds and the
+confidence level were fixed in advance from a simulation of the rule itself (Methods; Extended Data
+Table~\ref{tab:oc}). In that simulation, the rule never passed when the true advantage of the stress score was
+zero (0 of 800 replicates at 40 seeds), and after both stages it passed a true advantage of 0.3 in 80 to 100\%
+of replicates, depending on how strongly seed effects were shared across catchments.
+
+\pending{Gate 1 result: $\Delta\rho$ for configurations A and B with confidence intervals, share of
+catchment--shift pairs where $\rho(S) > \rho(\mathrm{val})$, the stress score's precipitation-only version $\SP$,
+secondary baselines with Holm correction, and ensembles of five chosen by stress, by accuracy and at random.
+Fig.~2.}
+
+\subsection*{The prediction does not rely on tests that resemble the shift}
+
+\pending{Claim A or B. Reduced score $\Snm$, which leaves out every test paired with a shift (Methods), against
+validation NSE, pooled over the S1 and S2 pairs; S3 as supporting evidence.}
+
+\subsection*{River basins across the United States and a second domain}
+
+\pending{Gate 2: 531 CAMELS-US basins and four out-of-distribution splits; seed level and model-zoo level; the
+elasticity baseline. Gate 3: hourly electricity demand, extreme seasons and held-out regions. Fig.~3.}
+
+\subsection*{Why accuracy cannot see the failure}
+
+For linear time-invariant systems the mechanism can be stated exactly (Methods). The squared error of a model
+splits into a steady-state gain error, weighted by the squared mean of the input, and an error at each frequency,
+weighted by the input's spectrum (Proposition~\ref{prop:spectral}). Validation data weight these errors by the
+training climate only. A model can therefore be wrong at frequencies, or in nonlinear models in states, that the
+training data rarely visited, at no cost in accuracy; under a shift the weights change and the hidden error
+appears. The stress tests probe exactly these terms: the conservation test measures the gain error directly, and
+the sign and memory tests bound the worst-case error from below (Lemma~\ref{lem:cert}). A violation therefore
+certifies that some admissible input is badly predicted, whereas passing certifies nothing.
+\pending{Share of the variance of out-of-distribution error explained by the poorly excited part of the spectrum
+across equally accurate linear models; local certificates for LSTMs after a linearity check, against the worst
+error found by search. Fig.~4.}
+
+\subsection*{Training with the tests}
+
+\pending{Soft penalties built from the same tests, against no penalty, mass-conserving and hybrid models, and
+generic regularisers at equal validation NSE. Fig.~5.}
+
+\subsection*{Model choice changes projected low-flow change}
+
+\pending{Sign of low-flow change for stress-selected and accuracy-selected models against known truth in the
+synthetic catchments and observed change in CAMELS-US hindcasts. Fig.~6.}
+
+%==================================================================================================
+\section*{Discussion}
+%==================================================================================================
+
+\pending{What the results mean for model selection in hydrology and beyond; how the score relates to deep
+ensembles and agreement-on-the-line; what claim A or B allows us to say.}
+
+Some limits are already clear. The tests encode knowledge of the system, so each new domain needs its own
+constraints, and those constraints must be checked against data before use; in our synthetic catchments four of
+the eight constraints we first wrote down would have penalised the true model. A stress score can only rank failures that show up
+under intervention: a model that is wrong only in ways that the tests do not probe will pass them. And when the
+seeds of a regional model share most of their idiosyncrasies across catchments, a seed-level comparison has
+little power; in our simulation, even 40 seeds then failed to pass a real effect in up to one replicate in five,
+which is why the claim is also tested at the level of architectures and model zoos.
+
+%==================================================================================================
+\section*{Methods}
+%==================================================================================================
+
+\subsection*{Synthetic catchments}
+
+We generated 100 catchments with an HBV-type conceptual model~\cite{seibert2012}: a degree-day snow routine, a
+soil-moisture routine, an upper zone with two outlets and a slow store. Daily weather from 1980 to 2019 came from
+a stochastic generator. Temperature followed a seasonal cycle plus first-order autoregressive anomalies
+(coefficient 0.7). Wet days followed a first-order Markov chain with a seasonal wet-day probability, and wet-day
+amounts were gamma-distributed and scaled to the catchment's mean annual precipitation. Potential
+evapotranspiration was computed from temperature and extraterrestrial radiation with the Oudin
+formula~\cite{oudin2005}, so that warming acts through evaporation and snow.
+
+Climate and model parameters were sampled independently for each catchment (generator seed 2027):
+\begin{itemize}\setlength{\itemsep}{0pt}
+  \item latitude 30--48$^\circ$N; mean temperature $-2$ to 18\,$^\circ$C; seasonal amplitude 6--16\,$^\circ$C;
+        daily anomaly SD 1.5--3\,$^\circ$C;
+  \item mean annual precipitation 400--2,000\,mm (log-uniform); base wet-day probability 0.20--0.45 with a
+        seasonal amplitude of up to 0.15; wet-to-wet persistence 0.50--0.75; gamma shape 0.6--1.0;
+  \item snow threshold $-1$ to 1\,$^\circ$C; degree-day factor 2--5\,mm\,$^\circ$C$^{-1}$\,d$^{-1}$; field capacity
+        100--400\,mm; shape parameter $\beta$ 1--4; evaporation threshold 0.5--0.9 of field capacity; upper-zone
+        coefficients 0.10--0.40 and 0.05--0.20\,d$^{-1}$ with a threshold of 10--40\,mm; percolation
+        0.5--3\,mm\,d$^{-1}$;
+  \item slow-store time scale $\tau_s$ 10--150 days (log-uniform). Half of the catchments drain the slow store
+        linearly, $q = S/\tau_s$; the other half follow a power law, $q = (S_{\mathrm{ref}}/\tau_s)
+        (S/S_{\mathrm{ref}})^{b}$ with $S_{\mathrm{ref}} = 50$\,mm and $b$ between 1.5 and 2.5.
+\end{itemize}
+
+The water balance of every catchment closed to a relative error below $10^{-14}$. In the training period
+(1983--2004), the aridity index ranged from 0.19 to 2.10 (median 0.79), the runoff ratio from 0.04 to 0.82, the
+snow fraction from 0 to 0.60 and the baseflow index from 0.21 to 0.77 (three-pass recursive filter, parameter
+0.925). No catchment lay outside the energy and water limits of the Budyko framework, and the baseflow index rose
+with $\tau_s$ (Spearman correlation 0.24; Extended Data Fig.~\ref{fig:catchments}).
+
+\paragraph{Observation error.} To keep the problem from being too easy for a regional LSTM, the models see noisy
+data. Daily precipitation was multiplied by a mean-one log-normal error (SD 0.15), and on 10\% of wet days the
+rain was reported one day late. Temperature carried a Gaussian error (SD 1\,$^\circ$C) and streamflow a
+mean-one log-normal error (SD 0.10). The models receive ten static attributes: six climate indices computed from
+the noisy training-period forcing, and four of the six storage parameters, each with a 20\% log-normal error; the
+remaining two ($\beta$ and percolation) are withheld. A second level with all errors halved is a sensitivity
+check only.
+
+\paragraph{Shifts.} Future truth comes from the same generator under three shifts applied to the whole record:
+S1, precipitation reduced by 15\% and temperature raised by 3\,$^\circ$C; S2, precipitation on days above the
+training 90th percentile of wet-day amounts raised by 20\%; and S3, the seasonal cycles of temperature and of
+wet-day probability delayed by 30 days, with the same daily anomalies. Each shift receives observation errors from
+the same error model as the historical record.
+
+\subsection*{Models and training}
+
+The seed-level experiments use one-layer LSTMs~\cite{hochreiter1997} in NeuralHydrology~\cite{kratzert2022nh}, with
+64 units (configuration A) or 128 units (configuration B). Inputs are daily precipitation, temperature and
+radiation over a 730-day sequence; regional models also receive the static attributes. Training uses the NSE
+loss~\cite{nash1970}, Adam with a learning rate of $10^{-3}$, batches of 256, output dropout of 0.4 and at most 30
+epochs on 1983--2004, with early stopping (patience 5); the epoch with the best median validation NSE over
+2005--2009 is kept. Each
+configuration has 40 seeds. Regional models are trained on all 100 catchments; local models on five catchments
+spread evenly over mean annual precipitation. The outcome is the NSE of each model in 2010--2019 under each
+shift. \pending{Model zoo: LSTM, causal Transformer, a state-space model~\cite{gu2022,gu2023mamba}, a temporal
+convolutional network and an MLP on lagged inputs, in two sizes with five seeds each.}
+
+\subsection*{Interventional stress tests}
+
+For a trained model $f_\theta$ and historical input $u$, an intervention changes the input at time $t_0$ to give
+$u'$, and the response is $r(\tau) = f_\theta(u')_{t_0+\tau} - f_\theta(u)_{t_0+\tau}$ over the following 730
+days. Both runs share every other input. An LSTM predicts each day from the 730 days that end on it, starting
+from a zero state, as NeuralHydrology does in evaluation; our implementation reproduces NeuralHydrology's own
+predictions to a relative difference of $6\times10^{-7}$.
+
+Each test is placed at 50 start days per catchment in 1983--2009, drawn from the observed record only and spread
+evenly over four seasons and two flow states (above or below the median training flow on the previous day). Pulse
+sizes come from the observed training wet-day amounts: the median (small), the 90th and 99th percentiles, and twice
+the largest daily total. Responses are summed over a horizon $H = \min(730, \max(365, 4\taurec))$ days, where the
+recession time $\taurec$ is estimated from the slope of log flow over rain-free runs of at least ten days. Six
+tests are scored; the true generator passes each at 99\% of placements or more (Extended Data
+Table~\ref{tab:validity}):
+\begin{enumerate}\setlength{\itemsep}{1pt}
+  \item \textbf{Conservation (T1).} A small pulse on a snow-free day (no day at or below 1\,$^\circ$C from 90 days
+        before to 15 days after): the returned water $\sum_{\tau<H} r(\tau)$ may not exceed the pulse (tolerance
+        0.1\%).
+  \item \textbf{Rain sign (T4).} For pulses of all four sizes, the negative part of the response,
+        $\sum_\tau \max(-r(\tau), 0)$, may not exceed 1\% of the pulse.
+  \item \textbf{No input (T6).} Rain is removed for 120 days from a day when flow is receding and no day in the
+        previous 90 was at or below 1\,$^\circ$C; flow may not rise above its running minimum by more than 1\% of
+        the mean flow.
+  \item \textbf{Fading memory (T3).} For the same pulses as T4, the mean $|r|$ over days 701--730 may not exceed
+        5\% of the peak $|r|$.
+  \item \textbf{Magnitude (T8).} For pulse pairs of size $\alpha$ (the 90th percentile) and $2\alpha$ on snow-free
+        days, the total response to $2\alpha$ may not be smaller than that to $\alpha$.
+  \item \textbf{Temperature sign (T7).} Temperature is raised by 3\,$^\circ$C for 10 days. On snow-free days the
+        total response may not be positive; in snowy periods (mean temperature over the previous 30 days below
+        $-1\,^\circ$C) the total over 730 days may not exceed 2\% of the mean annual flow.
+\end{enumerate}
+For the LSTMs the forward pass is in single precision, whose rounding error is of the order of $10^{-7}$ of the
+flow, far below every tolerance.
+
+\paragraph{Validity on the truth.} Every candidate test was run on the generator itself, restarted at each
+placement from its stored state, at the same placements as the models. A test entered the score only if the truth
+passed it at 99\% of placements or more. Four of the eight constraints we first wrote down failed (Extended Data
+Table~\ref{tab:validity}): conservation against the runoff ratio plus a margin, fading memory stated as no regrowth
+after the peak or as a small tail beyond $3\taurec$, and the dry-spell test with only 30 days above freezing. They
+were replaced by the versions above before any model was trained. On real data, where the truth is unknown, every
+data-derived constraint is estimated on half of the training years and checked on the other half.
+\pending{CAMELS-US and electricity-demand constraints.}
+
+\paragraph{Stress score.} For each catchment, each test's mean violation (the amount by which it exceeds its
+tolerance) is ranked across the seeds of one configuration, with mid-ranks for ties and rank 1 for the fewest
+violations, and the ranks of the six tests are averaged into $S$; lower is better. $\SP$ leaves out the
+temperature test. To answer the objection that the score may simply imitate the shift, each shift was paired in
+advance with the tests that move the inputs in the same direction, and the reduced score $\Snm$ leaves them out:
+for S1, the dry-spell and temperature tests; for S2, the magnitude test and every pulse at or above the 90th
+percentile; for S3, nothing.
+
+\subsection*{Statistics and decision rule}
+
+Models count as equally accurate if their validation NSE is within 0.02 of the best seed of the same
+configuration and catchment; if fewer than ten qualify, all seeds are used. Within each catchment--shift pair we
+compute the Spearman correlation between each score and future NSE, oriented so that larger is better
+($\rho(S)$ is minus the correlation of $S$, $\rho(\mathrm{val})$ plus the correlation of validation NSE), and
+average over pairs. The primary statistic is $\Delta\rho = \rho(S) - \rho(\mathrm{val})$. Because the seeds of a
+regional model are shared across catchments, confidence intervals come from a crossed bootstrap that resamples
+seeds and catchments independently (2,000 replicates); ties are handled by mid-ranks on the expanded sample.
+
+Gate~1 passes if, for regional configuration A, $\Delta\rho \geq 0.2$ with the interval above zero and $\rho(S) >
+\rho(\mathrm{val})$ in at least 60\% of pairs, and configuration B confirms with $\Delta\rho > 0$ and its interval
+above zero. It fails if the interval includes zero or $\Delta\rho < 0.1$. Anything else is inconclusive and leads,
+once, to a second stage with 40 more regional seeds and 15 more local catchments, after which the same rule is
+applied to both stages together. Claim A, that the score works without the tests that resemble the shift, holds if
+$\Snm$ also has $\Delta\rho > 0$ with its interval above zero, pooled over the S1 and S2 pairs; S3 cannot decide
+it, because there $\Snm = S$. Otherwise the result supports only claim B.
+
+\paragraph{Behaviour of the rule.} Before any model was trained, we simulated the rule. For 100 catchments and
+three shifts, seed-level validation NSE, stress score, reduced score and future NSE were drawn from a one-factor
+model in which each seed's robustness drives all four, with a share of every term common to all catchments, as in
+a regional model. The latent correlations were calibrated so that the expected within-pair correlations on the
+equally accurate seeds hit their targets (for example 0.303 and 0.599 for targets of 0.3 and 0.6). The full rule,
+including the second stage, was applied in 32 settings: a true $\Delta\rho$ of 0, 0.1, 0.2 or 0.3; $\rho(\mathrm{val})$
+of 0 or 0.3; a shared share of 0.2 or 0.5; and 20 or 40 seeds. At reduced size (200 replicates of 500 bootstrap
+draws per setting; Extended Data Table~\ref{tab:oc}), 20 seeds gave a probability of passing at stage A as low as
+0.45 at a true $\Delta\rho$ of 0.3 with 95\% intervals, below the required 0.8, so we use 40 seeds. With 40 seeds the 95\% interval
+covered the truth in at least 93.5\% of replicates and the 97.5\% interval in at least 96.5\%. No replicate passed
+at a true $\Delta\rho$ of zero, and the reduced score falsely supported claim A in at most 4.0\% of replicates. The
+confidence level is set by a rule fixed in advance: 95\% if the full-size simulation (500 replicates of 1,000 draws)
+gives coverage of at least 0.93 in every setting, otherwise the smaller of 97.5\% and 99\% that reaches 0.95.
+\pending{Full-size result and chosen level.}
+
+\paragraph{Pre-registration.} The tests, scores, decision rule, seed count and level rule were fixed on 21
+December 2026, before the first Gate~1 model was trained \pending{commit hash and OSF or repository link}. Gates 2 and 3 are registered before any CAMELS-US or electricity out-of-distribution result is seen.
+
+\subsection*{Theory}
+
+Let the true system and the model be linear and time-invariant with impulse responses $h$ and $\hat h$, write
+$\Delta h = h - \hat h$, and let the input be bounded, $0 \le u(t) \le \bar u$. These results are standard system
+identification~\cite{ljung1999}; proofs are in the Supplementary Information.
+
+\begin{proposition}[Worst-case error]\label{prop:wc}
+For non-negative inputs bounded by $\bar u$, the worst-case error is $\bar u\max(\|\Delta h^{+}\|_1, \|\Delta
+h^{-}\|_1)$, which lies between $\tfrac{\bar u}{2}\|\Delta h\|_1$ and $\bar u\|\Delta h\|_1$. For signed inputs
+bounded by $\bar u$ in absolute value, such as temperature anomalies, it is $\bar u\|\Delta h\|_1$.
+\end{proposition}
+
+\begin{proposition}[Where the error comes from]\label{prop:spectral}
+If the input is stationary with mean $\mu$ and its fluctuations have spectral density $\tilde S_u$, then
+\[
+\mathbb{E}\big[e_t^2\big] = \mu^2\,\Delta H(0)^2 + \frac{1}{2\pi}\int_{-\pi}^{\pi}\big|\Delta H(\omega)\big|^2
+\tilde S_u(\omega)\,d\omega, \qquad \Delta H(0) = \sum_\tau \Delta h(\tau).
+\]
+\end{proposition}
+
+\begin{lemma}[Failure certificates]\label{lem:cert}
+For non-negative inputs: (a) if the true gain is at most $c_{\max}$ but $\sum_\tau \hat h(\tau) > c_{\max}$, a
+sustained input gives an error of at least $\bar u(\sum_\tau \hat h(\tau) - c_{\max})$; (b) if $h \ge 0$, the
+worst-case error is at least $\bar u\sum_\tau \max(-\hat h(\tau), 0)$; (c) if the true response beyond
+$\tau_{\max}$ sums to at most $\varepsilon_{\mathrm{tail}}$ in absolute value, the worst-case error is at least
+$\tfrac{\bar u}{2}\big(\sum_{\tau > \tau_{\max}} |\hat h(\tau)| - \varepsilon_{\mathrm{tail}}\big)$.
+\end{lemma}
+
+For nonlinear models we claim only local certificates, from small pulses at placements where a linearity check
+passes (the response to $2\alpha$ within 10\% of twice the response to $\alpha$). \pending{Share of placements that
+pass, by architecture; comparison with the worst error found by a derivative-free search. A general result for
+fading-memory operators~\cite{boyd1985} and its relation to out-of-domain theory for dynamical
+systems~\cite{goring2024}.}
+
+\subsection*{Real data, baselines and training with the tests}
+
+\pending{CAMELS-US: 531 basins~\cite{newman2015,addor2017}, the standard regional protocol~\cite{kratzert2019}
+and four splits, including a differential split-sample test~\cite{klemes1986}. Electricity demand: hourly demand
+by balancing authority from EIA-930~\cite{eia930} with population-weighted temperature; extreme seasons and
+held-out regions. Baselines: water-balance error, input-gradient norm, an elasticity check, distance from the seed
+median, agreement-on-the-line~\cite{baek2022}, MC dropout~\cite{gal2016} and deep-ensemble
+disagreement~\cite{lakshminarayanan2017}. Training penalty: soft hinges on the same tests, compared with
+MC-LSTM~\cite{hoedt2021}, a differentiable hybrid model~\cite{feng2022}, Jacobian regularisation~\cite{hoffman2019}
+and weight decay, with the conservation bound set from the runoff ratio plus a margin because strict mass closure
+can cost skill on extremes~\cite{frame2022,frame2023}; process-guided learning is the closest related
+approach~\cite{read2019}.}
+
+\subsection*{Data availability}
+
+The synthetic catchments are regenerated exactly by the published code. CAMELS-US and EIA-930 are publicly
+available. \pending{Archive of pulse responses on Zenodo.}
+
+\subsection*{Code availability}
+
+\pending{GitHub repository and Zenodo DOI: generator, stress-test library, decision-rule simulation, training
+configurations and analysis scripts.}
+
+\subsection*{Author contributions, competing interests, acknowledgements}
+
+\pending{To be agreed.}
+
+\bibliographystyle{unsrt}
+\bibliography{refs}
+
+%==================================================================================================
+\clearpage
+\section*{Extended Data}
+\setcounter{figure}{0}\setcounter{table}{0}
+\renewcommand{\figurename}{Extended Data Fig.}\renewcommand{\tablename}{Extended Data Table}
+%==================================================================================================
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{catchment_check.png}
+\caption{\textbf{The synthetic catchments.} \textbf{a}, Evaporative index against aridity index for the 100
+catchments in the training period, coloured by snow fraction; circles have a linear slow store and triangles a
+power-law one. Dashed lines are the energy and water limits; the grey line is Budyko's curve. \textbf{b},
+Flow-duration curves of observed daily flow divided by each catchment's mean (grey) and their median (black).
+\textbf{c}, Baseflow index against the slow-store time scale.}
+\label{fig:catchments}
+\end{figure}
+
+\begin{table}[h]
+\centering\small
+\caption{\textbf{Candidate stress tests run on the true generator.} Share of placements at which the true model
+passes, overall and in its worst catchment. A test enters the score if the truth passes it at 99\% of placements
+or more.}
+\label{tab:validity}
+\begin{tabular}{@{}P{4.0cm}P{4.9cm}rrrc@{}}
+\toprule
+Test & Pass if & Placements & Pass (\%) & Worst (\%) & Scored\\
+\midrule
+\inputrows{ed_table_validity.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{\textbf{Behaviour of the Gate~1 rule in simulation.} Probability of passing at stage A and after the
+second stage, by the true advantage $\Delta\rho$ of the stress score, as the range over four settings
+($\rho(\mathrm{val})$ of 0 or 0.3, a share of seed effects common to all catchments of 0.2 or 0.5). 200 replicates of
+500 bootstrap draws per setting; the full-size run will replace these values. \pending{full-size values.}}
+\label{tab:oc}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{20 seeds, 95\%} & \multicolumn{2}{c}{40 seeds, 95\%} & \multicolumn{2}{c}{40 seeds, 97.5\%}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+True $\Delta\rho$ & Stage A & Final & Stage A & Final & Stage A & Final\\
+\midrule
+\inputrows{ed_table_oc.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+%==================================================================================================
+\clearpage
+\section*{Supplementary Information: proofs}
+%==================================================================================================
+
+\paragraph{Proposition~\ref{prop:wc}.} The error is $e_t = \sum_\tau \Delta h(\tau) u_{t-\tau}$. With $0 \le u \le
+\bar u$, the largest positive error comes from setting $u = \bar u$ wherever $\Delta h > 0$ and $u = 0$ elsewhere,
+which gives $\bar u\|\Delta h^{+}\|_1$; the largest negative error is $\bar u\|\Delta h^{-}\|_1$ by the same
+argument. Since $\|\Delta h\|_1 = \|\Delta h^{+}\|_1 + \|\Delta h^{-}\|_1$, the larger of the two lies between half
+the sum and the sum. For signed inputs, choosing $u = \bar u\,\mathrm{sign}(\Delta h)$ reaches Young's bound $\bar
+u\|\Delta h\|_1$.
+
+\paragraph{Proposition~\ref{prop:spectral}.} Write $e_t = \mu\,\Delta H(0) + \sum_\tau \Delta h(\tau)(u_{t-\tau} -
+\mu)$. The second sum has mean zero, so the cross term vanishes, and its variance is the stated integral by the
+Wiener--Khinchin theorem.
+
+\paragraph{Lemma~\ref{lem:cert}.} (a) $\sum_\tau \Delta h(\tau) \le c_{\max} - \sum_\tau \hat h(\tau) < 0$, and a
+constant input $\bar u$ gives a steady-state error of $\bar u\,|\sum_\tau \Delta h(\tau)|$. (b) Where $\hat h(\tau)
+< 0$, $\Delta h(\tau) \ge -\hat h(\tau) > 0$, so $\|\Delta h^{+}\|_1 \ge \sum_\tau \max(-\hat h(\tau), 0)$; apply
+Proposition~\ref{prop:wc}. (c) On the tail, $|\Delta h| \ge |\hat h| - |h|$, so $\|\Delta h\|_1 \ge \sum_{\tau >
+\tau_{\max}} |\hat h(\tau)| - \varepsilon_{\mathrm{tail}}$; apply the lower bound of Proposition~\ref{prop:wc}.
+
+\end{document}

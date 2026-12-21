@@ -1,0 +1,12 @@
+# Same environment as environment.yml, for pip. Install torch first, with the CUDA build of the cluster.
+torch
+numpy
+pandas
+scipy
+xarray
+netcdf4
+matplotlib
+ruamel.yaml
+tqdm
+pytest
+neuralhydrology==1.13.0

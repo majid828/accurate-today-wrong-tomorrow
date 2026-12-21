@@ -1,0 +1,19 @@
+name: stress-tests
+channels:
+  - pytorch
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pytorch            # on the cluster, pick the build that matches its CUDA version
+  - numpy
+  - pandas
+  - scipy
+  - xarray
+  - netcdf4
+  - matplotlib
+  - ruamel.yaml
+  - tqdm
+  - pytest
+  - pip
+  - pip:
+      - neuralhydrology==1.13.0   # the version the wrapper was checked against

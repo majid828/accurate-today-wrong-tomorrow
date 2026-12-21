@@ -1,0 +1,12 @@
+test,placements,catchments,threshold,pass_rate,worst_catchment_pass,truth_q99,enters_score
+T1 (runoff ratio + calibrated margin),4930,99,runoff ratio + 0.68,0.9899,0.72,1.0,False
+T1 (physical bound),4930,99,1.0 (+0.001 numerical),1.0,1.0,1.0,True
+T3_growth,20000,100,0.05,0.3916,0.03,0.81,False
+T3_tail,20000,100,0.1,0.5134,0.0,1.0,False
+T3_end,20000,100,0.05,1.0,1.0,0.002,True
+T4,20000,100,0.01,1.0,1.0,0.0,True
+T6,5000,100,0.01,0.9886,0.76,0.334,False
+T6_snowfree,4943,100,0.01,1.0,1.0,0.0,True
+T7_snowfree,4930,99,0,1.0,1.0,-0.018,True
+T7_snowy,3443,73,0.02,0.9985,0.94,0.004,True
+T8,4930,99,0,1.0,1.0,0.0,True

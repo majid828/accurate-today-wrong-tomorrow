@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Generated data and model runs (rebuilt on the cluster)
+phase0_data/
+**/gate1_pipeline/configs*/
+**/gate1_pipeline/runs/
+**/gate1_pipeline/battery/
+**/gate1_pipeline/logs/
+**/gate1_pipeline/gate1_result/
+**/gate1_pipeline/runs.txt
+**/gate1_pipeline/battery_timing.csv
+*.pt
+*.nc
+*.pkl
+slurm-*.out
+
+# LaTeX build files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.pdf
+
+# Editors and systems
+.DS_Store
+.vscode/
+.idea/
