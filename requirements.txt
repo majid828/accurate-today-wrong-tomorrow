@@ -10,5 +10,7 @@ ruamel.yaml
 tqdm
 statsmodels
 cma
+pyarrow
+cdsapi
 pytest
 neuralhydrology==1.13.0

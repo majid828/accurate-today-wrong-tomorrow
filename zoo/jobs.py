@@ -101,15 +101,22 @@ def _model(exp, run, device, sites, cache_size=4):
     return ZooModel(Path(exp["run_dir"]) / run, sites=sites, device=device, cache_size=cache_size)
 
 
-def battery(exp: dict, run: str, device: str, limit: int | None = None):
+def _run_battery(ad, model, inputs, const, pl, ch):
+    """The adapter's own battery if it has one (electricity), else the hydrology battery."""
     import ist
+    if hasattr(ad, "battery"):
+        return ad.battery(model, inputs, const, pl, ch)
+    return ist.hydrology_battery(model, inputs, const, pl, ch)
+
+
+def battery(exp: dict, run: str, device: str, limit: int | None = None):
     ad = adapters.load(exp)
     inputs, const, pl, ch, sites = ad.battery_setup()
     m = _model(exp, run, device, sites)
     keep = {i for i, s in enumerate(sites) if s in m.trained}
     pl = {k: [(p[:limit] if limit else p) if i in keep else p[:0] for i, p in enumerate(v)] for k, v in pl.items()}
     t = time.time()
-    tab = ist.hydrology_battery(m, inputs, const, pl, ch)
+    tab = _run_battery(ad, m, inputs, const, pl, ch)
     tab.insert(0, "run", run)
     tab["basin"] = [sites[c] for c in tab["catchment"]]
     _write(tab, Path(exp["out"]) / "battery" / f"{run}.csv")
@@ -125,7 +132,10 @@ def baselines(exp: dict, run: str, device: str):
     s, e = hist.periods["train"]
     tm = hist.mask("train")[s:e][:, cats]
     q = {}
-    for key, kw in (("base", {}), ("p", {"scale": {ch.rain: P_SCALE}}), ("t", {"add": {k: T_ADD for k in ch.temp}})):
+    runs = [("base", {}), ("t", {"add": {k: T_ADD for k in ch.temp}})]
+    if ch.rain:                                       # electricity has no rain channel
+        runs.insert(1, ("p", {"scale": {ch.rain: P_SCALE}}))
+    for key, kw in runs:
         sim = np.maximum(m.simulate_period(inputs, cats, s, e, **kw), 0.0)
         q[key] = np.nanmean(np.where(tm, sim, np.nan), axis=0)
     rng = np.random.default_rng(GRAD_SEED)
@@ -136,7 +146,7 @@ def baselines(exp: dict, run: str, device: str):
     with np.errstate(invalid="ignore", divide="ignore"):
         tab = pd.DataFrame(dict(run=run, basin=[sites[c] for c in cats],
                                 grad_norm=g.reshape(len(cats), len(days)).mean(1), q_mean_model=q["base"],
-                                eps_p_model=(q["p"] / q["base"] - 1) / (P_SCALE - 1),
+                                eps_p_model=(q["p"] / q["base"] - 1) / (P_SCALE - 1) if "p" in q else np.nan,
                                 sens_t_model=(q["t"] / q["base"] - 1) / T_ADD, epoch=m.epoch))
     _write(tab, Path(exp["out"]) / "baselines" / f"{run}.csv")
 
@@ -186,7 +196,6 @@ def runs_of(exp: dict) -> list[dict]:
 
 
 def decompose(exp: dict, group: str, device: str, every: int = EVERY):
-    import ist
     from zoo.wrapper import EnsembleModel
     ad = adapters.load(exp)
     inputs, const, pl, ch, sites = ad.battery_setup()
@@ -197,7 +206,7 @@ def decompose(exp: dict, group: str, device: str, every: int = EVERY):
     ens = EnsembleModel([_model(exp, r, device, sites, cache_size=0) for r in members])
     keep = {i for i, s in enumerate(sites) if s in ens.trained}
     pl = {k: [p[::every] if i in keep else p[:0] for i, p in enumerate(v)] for k, v in pl.items()}
-    tab = ist.hydrology_battery(ens, inputs, const, pl, ch)
+    tab = _run_battery(ad, ens, inputs, const, pl, ch)
     tab.insert(0, "group", group)
     tab.insert(1, "n_members", len(members))
     tab["basin"] = [sites[c] for c in tab["catchment"]]

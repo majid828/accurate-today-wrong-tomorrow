@@ -16,8 +16,9 @@ uses inputs up to t only.
                  convolutions (kernel 3, dilations 1 ... 256, receptive field 2,045 steps), ReLU, dropout 0.1
                                                                                          32 / 64 channels
     mlp          MLP on lagged inputs: the last 30 steps one by one, steps 31-180 as 10-step means and steps
-                 181-720 as 30-step means (63 values per channel), plus the attributes; 2 hidden layers,
-                 GELU, dropout 0.1                                                       128 / 256 units
+                 181-720 as 30-step means (63 values per channel); for hourly 336-step windows the last 24
+                 hours, then 6-hour means to 168 h and 24-hour means to 336 h (55 values); plus the
+                 attributes; 2 hidden layers, GELU, dropout 0.1                          128 / 256 units
 """
 from __future__ import annotations
 
@@ -183,24 +184,36 @@ class TCNModel(nn.Module):
         return self.head(self.dropout(z[:, :, -1])).squeeze(-1)
 
 
-def lag_features(x: torch.Tensor) -> torch.Tensor:
-    """(B, L, C) with L >= 720 -> (B, 63 * C): the last 30 steps, then 10-step and 30-step means."""
+LAGS_DAILY = ((1, 30), (10, 15), (30, 18))      # (block width, blocks): steps 1-30, 31-180, 181-720
+LAGS_HOURLY = ((1, 24), (6, 24), (24, 7))       # hourly windows of 336 steps: 1-24, 25-168, 169-336
+
+
+def lag_scheme(seq: int) -> tuple:
+    return LAGS_DAILY if seq >= 720 else LAGS_HOURLY
+
+
+def lag_features(x: torch.Tensor, scheme=LAGS_DAILY) -> torch.Tensor:
+    """(B, L, C) -> (B, n_lags * C): the last steps one by one, then block means further back (scheme)."""
     B, L, C = x.shape
     r = x.flip(1)                               # r[:, 0] is the last step
-    daily = r[:, :30]
-    ten = r[:, 30:180].reshape(B, 15, 10, C).mean(2)
-    month = r[:, 180:720].reshape(B, 18, 30, C).mean(2)
-    return torch.cat([daily, ten, month], 1).reshape(B, -1)
+    parts, start = [], 0
+    for w, n in scheme:
+        parts.append(r[:, start:start + w * n].reshape(B, n, w, C).mean(2))
+        start += w * n
+    return torch.cat(parts, 1).reshape(B, -1)
 
 
 class LaggedMLP(nn.Module):
-    def __init__(self, n_dyn: int, n_static: int, hidden: int, dropout: float = 0.1, head_dropout: float = 0.4):
+    def __init__(self, n_dyn: int, n_static: int, hidden: int, dropout: float = 0.1, head_dropout: float = 0.4,
+                 seq: int = 730):
         super().__init__()
-        self.net = nn.Sequential(nn.Linear(63 * n_dyn + n_static, hidden), nn.GELU(), nn.Dropout(dropout),
+        self.scheme = lag_scheme(seq)
+        n_lags = sum(n for _, n in self.scheme)
+        self.net = nn.Sequential(nn.Linear(n_lags * n_dyn + n_static, hidden), nn.GELU(), nn.Dropout(dropout),
                                  nn.Linear(hidden, hidden), nn.GELU(), nn.Dropout(head_dropout), nn.Linear(hidden, 1))
 
     def forward(self, x, a=None):
-        f = lag_features(x)
+        f = lag_features(x, self.scheme)
         if a is not None:
             f = torch.cat([f, a], 1)
         return self.net(f).squeeze(-1)
@@ -223,7 +236,7 @@ def build(family: str, size: str, n_dyn: int, n_static: int, meta: dict | None =
     if family == "tcn":
         return TCNModel(n_in, w)
     if family == "mlp":
-        return LaggedMLP(n_dyn, n_static, w)
+        return LaggedMLP(n_dyn, n_static, w, seq=int((meta or {}).get("seq", 730)))
     raise ValueError(f"unknown family {family}")
 
 

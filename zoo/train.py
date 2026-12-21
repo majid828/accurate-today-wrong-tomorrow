@@ -59,7 +59,7 @@ def n_out_of(cfg: dict) -> int:
 
 def model_meta(cfg: dict, sc: "Scaler", channels) -> dict:
     return dict(channels=list(channels), roles=cfg.get("roles"), x_mean=sc.x_mean, x_std=sc.x_std,
-                y_mean=sc.y_mean, y_std=sc.y_std)
+                y_mean=sc.y_mean, y_std=sc.y_std, seq=int(cfg.get("seq", 730)))
 
 
 def load_record(spec: dict) -> Record:

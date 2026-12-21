@@ -86,7 +86,9 @@ change; after the freeze, changes go in the change log with date and reason. Gat
   (any of the four pulse sizes, any T4 start day) and T7 (+3 C for 10 days, snow-free or snowy), on a fixed
   lag grid (the T3 grid daily to 90 days and for the last 30, every 10th day between; the T7 grid daily to
   60 days, every 5th after; sums weighted by the days each lag stands for). Pairs failing the split-half
-  check are not penalised.
+  check are not penalised. Input roles (`zoo/setup.py`): synthetic, rain prcp, temperature tmean, radiation srad
+  (extraterrestrial, MJ); CAMELS-US, rain prcp, temperatures tmax and tmin, radiation srad x 0.0864 (the hybrid's
+  PET scale absorbs the daylight fraction).
 - **Weight:** lambda = multiplier x lambda_0, lambda_0 = mean data loss / mean raw penalty on 20 batches
   after epoch 1 (measured again after epoch 2 if zero; 1 if still zero, logged). Warm-up of 2 epochs; for
   every arm, the selected epoch is the best after the warm-up (epoch 3 on).
@@ -118,13 +120,77 @@ change; after the freeze, changes go in the change log with date and reason. Gat
 
 ## 5. Electricity demand (Phase 5)
 
-To be written with the electricity pipeline.
+- **Data** (`power/download.py`, `power/temperature.py`, `power/data.py`): EIA-930 hourly demand from
+  PUDL's `out_eia930__hourly_operations` (demand_reported_mwh; hours PUDL's screening flags are missing,
+  never imputed); 1 Jan 2016 - 31 Dec 2025 UTC, cut to the data at hand. Population-weighted ERA5 2 m
+  temperature: counties per authority from EIA-861 (PUDL, report year 2020 or nearest), each county at its
+  2020 Census centre of population, weighted by its 2020 population, at the nearest 0.25-degree point.
+- **Exclusions:** outage-like drops (at least 6 hours below 70% of the same-hour median of the surrounding
+  28 days, padded by 24 hours) and the documented emergencies in `power/data.py` EVENTS (ERCOT, SPP and MISO
+  February 2021; CAISO August 2020; TVA and Duke December 2022; windows padded). Authorities: median demand
+  at least 500 MWh and at least 85% of hours with demand after exclusions. **Before the freeze, the EVENTS
+  dates are checked against the cited FERC-NERC and CAISO reports.**
+- **Inputs:** temperature; local hour, weekday (sin, cos), federal holiday, day of year (sin, cos); the time
+  zone of the authority's main state. Statics from inputs only: temperature mean and SD, population centre,
+  log10 population. **Target:** demand over a log-linear trend fitted on the split's training days
+  (held-out authorities: their record mean).
+- **Shifts** (`power/splits.py`): extreme seasons (primary): per authority, the summer with the most
+  cooling degree-days and the winter with the most heating degree-days (base 18 C, complete seasons with
+  demand on 90% of hours); each authority-season is a pair. Held-out regions (secondary, never cut): the
+  coldest and warmest fifth of authorities by mean temperature are tested. Validation: every 4th pool year.
+- **Models:** the five families, 336-hour windows (the MLP's lags: the last 24 hours, 6-hour means to 168 h,
+  24-hour means to 336 h); per shift a 20-seed LSTM set (small, lr 1e-3 as on CAMELS-US) and the 50-model zoo,
+  with learning rates from one 15-run sweep on extreme seasons (`power/setup.py`).
+- **Tests** (`power/ist_power.py`): change-point balance points (daily means); relaxation time = the time
+  constant (6-120 h) of the smoothed temperature that best fits the hourly demand anomaly; heat and cold spells
+  of 3 and 6 C for 72 hours above T_c + 2 or below T_h - 2 (daily-mean rule); mild windows with every 24-hour
+  mean between T_h + 2 and T_c - 2 from 72 hours before to 24 after; 50 start hours per authority and kind,
+  spread over the months, from training hours whose next 336 hours train too. T7 (sign), T8 (6 C against
+  3 C), T3 (decay to within twice the relaxation time's own decay after 4 tau, capped at 240 h, and no
+  regrowth after the spell), T6 (no rise for +-2 C when mild). Split-half validity as in the module.
+- **Informativeness:** a model violates a family if at least 5% of its placements violate one of its tests;
+  the family enters the scores if at least 10% of the first 10 seeds of the extreme-seasons set violate it.
+  S over T3, T6, T7, T8; S_heat over T3 and T6; fewer than two of these two kept: claim A "not testable".
+- **Gate 3** (`power/analyse_gate3.py`): H2 at a level if delta rho >= 0.2 with the interval above 0; pass if
+  H2 holds on extreme seasons at zoo or architecture level, and at seed level too when the median
+  across-seed SD of OOD NSE is at least 0.05. Claim A if S_heat beats validation NSE (interval above 0) at a
+  passing level. Held-out regions is reported. Baselines at seed level with Holm: input gradient,
+  temperature-sensitivity plausibility, MC dropout, ensemble deviation, ALine-D.
 
 ## 6. Consequence (Phase 6)
 
-To be written with the consequence analysis.
+- **Statistics** (`consequence/analyse.py`): mean flow, Q5 (5th percentile of daily flow) and Q95 (95th).
+  Projected change of one model at one site: synthetic worlds, its test-year value under the shifted climate
+  minus that under the historical climate, against the same difference of the noise-free truth; CAMELS-US
+  hindcasts (dsst and prepost seed sets), its test-year value minus its training-year value with observed
+  forcing, against the observed change. Hindcast pairs count only where the observed change is significant:
+  95% block bootstrap over water years (1,000 resamples within the training and within the test years)
+  excludes 0. A statistic needs at least 30 finite days.
+- **Rules**, from each site's equally accurate seeds (within 0.02 validation NSE of the best; all if fewer
+  than 10): stress-top-5 (lowest S), accuracy-top-5 (highest validation NSE), the ensemble of all equally
+  accurate seeds, the stress-weighted ensemble (weights N + 1 - rank of S), the remedy (mean of the
+  stress-trained final seeds, where run) and random-5 (1,000 draws, the null). A rule's change is the mean of
+  its models' changes.
+- **Outcomes:** per rule and statistic, sign accuracy (pairs with zero truth left out) and median absolute
+  error; random-5 as the 5th, mean and 95th percentile of sign accuracy over its draws. Every rule is reported.
+- **H7:** synthetic worlds, stress-top-5 gets the sign of Q5 change right at least 0.15 more often than
+  accuracy-top-5 and above random-5's 95th percentile (regional configuration A, all three shifts);
+  hindcasts, stress-top-5 minus accuracy-top-5 sign accuracy for Q5 above 0 with its basin-bootstrap 95%
+  interval (2,000 resamples) above 0, per split.
+- **CMIP6 disagreement (cut-list item 4):** the analysis is coded (share of sites where at least 20% of the
+  equally accurate models take the minority sign, for all of them, for stress-top-5 and for random-5); the
+  extraction of CMIP6 forcing is not, and is done only if time allows.
+
+## 7. Figures and the manuscript
+
+- One script per display item (`figures/fig*.py`) reads only the results tree laid out in
+  `figures/layout.py`; `figures/fill_manuscript.py` writes `paper/results.tex`, whose numbers come only from
+  that tree. Fig. 1b-d shows two seeds chosen by the rule in `figures/exemplar.py` (fixed before the runs).
+  Figures and filled text never select or drop a result: a missing result shows as an empty panel or a grey
+  placeholder.
 
 ## Change log
 
 - 21 Dec 2026: first draft (sections 1-2).
 - 21 Dec 2026: sections 3 (CAMELS-US) and 4 (remedy) drafted.
+- 21 Dec 2026: sections 5 (electricity), 6 (consequence) and 7 (figures) drafted.

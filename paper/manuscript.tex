@@ -28,6 +28,15 @@
 \makeatletter\newcommand{\inputrows}[1]{\@@input #1 }\makeatother   % \input that works inside tabular
 % text in grey brackets is filled in from the experiments
 \newcommand{\pending}[1]{{\color{black!55}[\,#1\,]}}
+% results.tex is written by figures/fill_manuscript.py; \filled{key}{placeholder} prints the filled text where the
+% results exist and the grey placeholder where they do not
+\renewcommand{\topfraction}{0.9}\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.75}
+\newif\ifstandin
+\IfFileExists{results.tex}{\input{results.tex}}{}
+\newcommand{\filled}[2]{\ifcsname fill#1\endcsname\csname fill#1\endcsname\else\pending{#2}\fi}
+% figures/make_all.py writes the figures to paper/figures/
+\newcommand{\resultfig}[2]{\IfFileExists{figures/#1}{\includegraphics[width=\textwidth]{figures/#1}}%
+  {\fbox{\parbox[c][4cm][c]{0.96\textwidth}{\centering\small\color{black!55}[\,#2\,]}}}}
 
 \begin{document}
 \linenumbers
@@ -38,6 +47,8 @@ predict which learned dynamical models fail under shift}\\[14pt]
 {\large Majid Hussain Shah}\\[4pt]
 {\small Department of Geological Sciences, The University of Alabama, Tuscaloosa, AL, USA}\\[2pt]
 {\small Correspondence: \pending{email}}\\[8pt]
+\ifstandin{\colorbox{red!12}{\parbox{0.9\textwidth}{\centering\small\textbf{Stand-in results.} Every number and figure
+from the experiments in this version comes from test data, not from the study.}}\\[8pt]}\fi
 {\small\color{black!55} Draft of 21 December 2026, for \emph{Nature Machine Intelligence} (Article). Text in grey
 brackets is filled in from the experiments.}
 \end{center}
@@ -49,11 +60,11 @@ equally accurate models, even ones that differ only in their random seed, can di
 Here we test whether such failures can be predicted in advance and without labels. We probe each trained model
 with controlled inputs (a pulse of rain, a dry spell, a warm spell) and check whether its responses respect
 conservation, sign, memory and magnitude constraints that the real system obeys. The violations form a stress
-score that needs no future data. Across \pending{N} models of \pending{100 synthetic and 531 real} river
+score that needs no future data. Across \filled{nmodels}{N} models of \filled{nbasins}{100 synthetic and 531 real} river
 catchments and of electricity demand, the stress score ranks failure under distribution shift better than
-validation accuracy (\pending{$\rho$ versus $\rho$}), deep-ensemble disagreement and agreement-based estimators,
-down to the level of random seeds\pending{, even when tests resembling the shift are removed}. Training with
-the same tests reduces failure by \pending{Y}\%.
+validation accuracy (\filled{abstractrho}{$\rho$ versus $\rho$}), deep-ensemble disagreement and agreement-based estimators,
+down to the level of random seeds\filled{abstractclaim}{, even when tests resembling the shift are removed}.
+Training with the same tests reduces failure by \filled{abstractremedy}{Y}\%.
 \end{abstract}
 
 %==================================================================================================
@@ -98,13 +109,13 @@ historical inputs alone. We test whether, among models that are equally accurate
 score ranks error under distribution shift better than validation accuracy and better than the label-free
 estimators above. To keep the test honest, every decision rule was fixed, and its behaviour simulated, before any
 model was trained, and every constraint was checked against a system whose truth is known.
-\pending{One or two sentences on the main findings, after Gates 1--3.}
+\filled{introfindings}{One or two sentences on the main findings, after Gates 1--3.}
 
 %==================================================================================================
 \section*{Results}
 %==================================================================================================
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \begin{tikzpicture}[
   box/.style={draw, rounded corners=2pt, align=center, text width=3.25cm, minimum height=1.9cm, font=\small,
@@ -116,16 +127,18 @@ model was trained, and every constraint was checked against a system whose truth
 \node[box, right=0.55cm of c] (d) {\textbf{Predict}\\[2pt] which models fail under shift, with no future data};
 \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
 \node[anchor=north west, font=\bfseries] at ([xshift=-0.35cm, yshift=0.5cm]a.north west) {a};
-\node[draw, dashed, black!45, text width=15.2cm, align=left, font=\small\color{black!55}, inner sep=6pt,
-      below=0.45cm of a.south west, anchor=north west]
-  {[\,\textbf{b}, Two seeds of one LSTM configuration with the same validation NSE: hydrographs, responses to a
-  rain pulse and to a warm spell. \textbf{c}, Their streamflow under shift S1. \textbf{d}, Across-seed spread of
-  future NSE and of the water returned by a pulse, for all catchments.\,]};
-\end{tikzpicture}
+\end{tikzpicture}\\[10pt]
+\resultfig{fig1bcde.png}{\textbf{b}--\textbf{e}, after the Gate~1 runs}
 \caption{\textbf{Interventional stress tests.} \textbf{a}, The procedure. A model is probed with controlled
 inputs placed in its historical forcing, and the difference between its perturbed and unperturbed outputs is
 compared with constraints that the true system obeys. The violations form a label-free stress score.
-\pending{\textbf{b}--\textbf{d}, after the Gate~1 runs.}}
+\textbf{b}--\textbf{d}, Two seeds of the 64-unit regional LSTM in one catchment, equally accurate on validation
+data, chosen by a rule fixed before the runs (the catchment with the largest across-seed spread of NSE under shift
+S1, and the pair of equally accurate seeds that differ most there): \textbf{b}, their response to a small rain
+pulse, per unit of pulse; \textbf{c}, their response to a warm spell of $+3\,^\circ$C for 10 days (grey);
+\textbf{d}, their streamflow in one year under S1, with the observed flow. \textbf{e}, Across-seed SD of NSE under
+S1 against the across-seed coefficient of variation of the water a small pulse returns, one point per catchment,
+for both regional configurations. \filled{figonebd}{Catchment, seeds and their NSE after the Gate~1 runs.}}
 \label{fig:concept}
 \end{figure}
 
@@ -154,8 +167,8 @@ before any out-of-distribution result is seen (Methods).
 
 \subsection*{Equally accurate models respond differently to the same intervention}
 
-\pending{H1: across 40 seeds of each regional configuration, the median across-seed SD of future NSE and the
-coefficient of variation of the water returned by a small pulse; local models alongside. Fig.~\ref{fig:concept}b--d.}
+\filled{hone}{H1: across 40 seeds of each regional configuration, the median across-seed SD of future NSE and the
+coefficient of variation of the water returned by a small pulse; local models alongside. Fig.~\ref{fig:concept}b--e.}
 
 \subsection*{Stress scores predict which seeds fail under shift}
 
@@ -167,20 +180,50 @@ Table~\ref{tab:oc}). In that simulation, the rule never passed when the true adv
 zero (0 of 800 replicates at 40 seeds), and after both stages it passed a true advantage of 0.3 in 80 to 100\%
 of replicates, depending on how strongly seed effects were shared across catchments.
 
-\pending{Gate 1 result: $\Delta\rho$ for configurations A and B with confidence intervals, share of
+\filled{gateone}{Gate 1 result: $\Delta\rho$ for configurations A and B with confidence intervals, share of
 catchment--shift pairs where $\rho(S) > \rho(\mathrm{val})$, the stress score's precipitation-only version $\SP$,
 secondary baselines with Holm correction, and ensembles of five chosen by stress, by accuracy and at random.
-Fig.~2.}
+Fig.~\ref{fig:gate1}.}
+
+\begin{figure}[tbp]
+\centering
+\resultfig{fig2.png}{Fig.~2 after the Gate~1 runs}
+\caption{\textbf{Gate 1: stress scores and future accuracy across seeds of one configuration.} \textbf{a},
+Advantage of the stress score over validation NSE, $\Delta\rho$, the mean over catchment--shift pairs of the
+difference in within-pair Spearman correlation with future NSE, with its interval at the registered level, for each
+configuration; $S$, the precipitation-only $\SP$ and the reduced $\Snm$ (tests paired with S1 and S2 left out,
+pooled over those shifts). \textbf{b}, The two correlations for every catchment--shift pair of the regional
+configurations; above the line the stress score ranks seeds better. \textbf{c}, $\Delta\rho$ of the stress score
+against the other label-free scores; filled markers have a Holm-adjusted $p < 0.05$. \textbf{d}, Future NSE of the
+mean flow of the five seeds with the best stress score, minus that of the five with the best validation NSE and minus
+the mean over 1,000 random fives, one point per catchment--shift pair; bars, medians.}
+\label{fig:gate1}
+\end{figure}
 
 \subsection*{The prediction does not rely on tests that resemble the shift}
 
-\pending{Claim A or B. Reduced score $\Snm$, which leaves out every test paired with a shift (Methods), against
+\filled{claim}{Claim A or B. Reduced score $\Snm$, which leaves out every test paired with a shift (Methods), against
 validation NSE, pooled over the S1 and S2 pairs; S3 as supporting evidence.}
 
 \subsection*{River basins across the United States and a second domain}
 
-\pending{Gate 2: 531 CAMELS-US basins and four out-of-distribution splits; seed level and model-zoo level; the
-elasticity baseline. Gate 3: hourly electricity demand, extreme seasons and held-out regions. Fig.~3.}
+\filled{zoo}{Synthetic model zoo: $\Delta\rho$ at zoo, architecture and ensemble level.}
+\filled{gatestwothree}{Gate 2: 531 CAMELS-US basins and four out-of-distribution splits; seed level and model-zoo level; the
+elasticity baseline. Gate 3: hourly electricity demand, extreme seasons and held-out regions. Fig.~\ref{fig:real}.}
+
+\begin{figure}[tbp]
+\centering
+\resultfig{fig3.png}{Fig.~3 after Gates 2 and 3}
+\caption{\textbf{Beyond seeds, and on real systems.} \textbf{a}, Synthetic model zoo (five families, two sizes,
+five seeds): $\Delta\rho$ of $S$, $\SP$ and $\Snm$ against validation NSE across all models, across the ten
+architectures, and for five-seed ensembles, against validation NSE and against deep-ensemble disagreement.
+\textbf{b}, CAMELS-US: $\Delta\rho$ of $S$ against validation NSE in each split, for 40 seeds and for the 50-model
+zoo where it was run; dashed, the H2 threshold of 0.2. \textbf{c}, CAMELS-US: $\Delta\rho$ of $S$ against each other
+label-free score in each split (star, Holm-adjusted $p < 0.05$; n.a., not applicable to the split). \textbf{d},
+Electricity demand: $\Delta\rho$ of $S$ and of the heat-only $S_{\mathrm{heat}}$ against validation NSE, by shift and
+level; dashed, the H2 threshold.}
+\label{fig:real}
+\end{figure}
 
 \subsection*{Why accuracy cannot see the failure}
 
@@ -192,19 +235,55 @@ training data rarely visited, at no cost in accuracy; under a shift the weights 
 appears. The stress tests probe exactly these terms: the conservation test measures the gain error directly, and
 the sign and memory tests bound the worst-case error from below (Lemma~\ref{lem:cert}). A violation therefore
 certifies that some admissible input is badly predicted, whereas passing certifies nothing.
-\pending{Share of the variance of out-of-distribution error explained by the poorly excited part of the spectrum
+\filled{theory}{Share of the variance of out-of-distribution error explained by the poorly excited part of the spectrum
 across equally accurate linear models; local certificates for LSTMs after a linearity check, against the worst
-error found by search. Fig.~4.}
+error found by search. Fig.~\ref{fig:theory}.}
+
+\begin{figure}[tbp]
+\centering
+\resultfig{fig4.png}{Fig.~4 after the theory experiments}
+\caption{\textbf{Why accuracy cannot see the failure.} \textbf{a}, Linear models fitted to one band-limited
+training input: validation NSE against mean squared error under the shifted input; blue, models within 0.02 of the
+best validation NSE. \textbf{b}, Among those equally accurate models, the share of the variance of shifted error
+carried by each term of Proposition~\ref{prop:spectral}: the steady-state gain, the frequencies the training input
+excited, and those it did not; dashed, one half (H3). \textbf{c}, Local certificates of nonlinear models at
+placements that pass the linearity check, against the worst error found by a derivative-free search; a certificate
+is a lower bound, so points lie on or below the line.}
+\label{fig:theory}
+\end{figure}
 
 \subsection*{Training with the tests}
 
-\pending{Soft penalties built from the same tests, against no penalty, mass-conserving and hybrid models, and
-generic regularisers at equal validation NSE. Fig.~5.}
+\filled{remedy}{Soft penalties built from the same tests, against no penalty, mass-conserving and hybrid models, and
+generic regularisers at equal validation NSE. Fig.~\ref{fig:remedy}.}
+
+\begin{figure}[tbp]
+\centering
+\resultfig{fig5.png}{Fig.~5 after the Phase~4 runs}
+\caption{\textbf{Training with the tests.} \textbf{a}, Validation NSE against out-of-distribution error ($1 -$
+NSE) as the weight of each penalty grows from 0.01 to 10 times the balancing weight (three seeds; medians over
+basins, averaged over the shifted scenarios); star, no penalty. \textbf{b}, Out-of-distribution error of the final
+arms (five seeds each), each penalty at the weight chosen by the same rule: one marker per shifted scenario, bar at
+their mean. The domain comparators are trained at the LSTM's learning rate.}
+\label{fig:remedy}
+\end{figure}
 
 \subsection*{Model choice changes projected low-flow change}
 
-\pending{Sign of low-flow change for stress-selected and accuracy-selected models against known truth in the
-synthetic catchments and observed change in CAMELS-US hindcasts. Fig.~6.}
+\filled{consequence}{Sign of low-flow change for stress-selected and accuracy-selected models against known truth in the
+synthetic catchments and observed change in CAMELS-US hindcasts. Fig.~\ref{fig:consequence}.}
+
+\begin{figure}[tbp]
+\centering
+\resultfig{fig6.png}{Fig.~6 after the consequence analysis}
+\caption{\textbf{Model choice changes the projected sign of change.} \textbf{a}, Synthetic catchments, where the
+true change is known: share of catchment--shift pairs in which the projected change in mean flow, low flow (Q5)
+and high flow (Q95) has the true sign, for the mean of five seeds chosen by stress, five chosen by accuracy, all
+seeds, the stress-weighted mean and the stress-trained model; grey, the 5th to 95th percentile of 1,000 random
+fives. \textbf{b}, CAMELS-US hindcasts: the same for low flow against the observed change, in basins where that
+change is significant by a block bootstrap; n.d., no such basin.}
+\label{fig:consequence}
+\end{figure}
 
 %==================================================================================================
 \section*{Discussion}
@@ -280,8 +359,15 @@ epochs on 1983--2004, with early stopping (patience 5); the epoch with the best 
 2005--2009 is kept. Each
 configuration has 40 seeds. Regional models are trained on all 100 catchments; local models on five catchments
 spread evenly over mean annual precipitation. The outcome is the NSE of each model in 2010--2019 under each
-shift. \pending{Model zoo: LSTM, causal Transformer, a state-space model~\cite{gu2022,gu2023mamba}, a temporal
-convolutional network and an MLP on lagged inputs, in two sizes with five seeds each.}
+shift. The model zoo has five families in two sizes, trained by one PyTorch trainer with the set-up above: the
+LSTM (64 and 128 units; given the same weights it reproduces NeuralHydrology's LSTM exactly); a causal Transformer
+with a linear recency bias on attention (ALiBi; width 32 or 64, two blocks, four heads), which unlike absolute
+position encodings learned a 5-day moving average in a check; a diagonal state-space model (S4D, the diagonal form of
+S4~\cite{gu2022}; width 64 or 128, two layers, state size 64); a temporal convolutional network (32 or 64 channels,
+nine dilated levels, a receptive field of 2,045 days); and an MLP on lagged inputs (128 or 256 units; the last 30
+days, then 10- and 30-day means back to day 720). Each family's learning rate is chosen once from $10^{-4}$,
+$3\times10^{-4}$ and $10^{-3}$ by the best validation NSE of the small size with seed 1. Five seeds per size give 50
+models.
 
 \subsection*{Interventional stress tests}
 
@@ -325,7 +411,16 @@ Table~\ref{tab:validity}): conservation against the runoff ratio plus a margin, 
 after the peak or as a small tail beyond $3\taurec$, and the dry-spell test with only 30 days above freezing. They
 were replaced by the versions above before any model was trained. On real data, where the truth is unknown, every
 data-derived constraint is estimated on half of the training years and checked on the other half.
-\pending{CAMELS-US and electricity-demand constraints.}
+On CAMELS-US, each basin's constants (runoff ratio, pulse sizes, recession time scale and horizon) come from its
+training days only. The conservation bound is the runoff ratio times $1+m$, with $m$ the smallest of 0.1, 0.2, 0.3,
+0.5 and 1.0 for which the runoff ratio of the held-out half stays below the bound in at least 95\% of basins, and
+every pair of basin and test family that fails the split-half check (odd against even training years) is left out.
+For electricity demand, each authority's balance points come from a change-point fit of daily mean demand against
+temperature, and its relaxation time is the time constant (6 to 120 hours) of smoothed temperature that best fits the
+hourly demand anomaly. Heat and cold spells of 3 and 6\,$^\circ$C for 72 hours test the sign of the response (T7), its
+growth from 3 to 6\,$^\circ$C (T8) and its decay after the spell (T3); mild windows test that $\pm2\,^\circ$C does not
+raise demand (T6). A test family enters the electricity score only if at least 10\% of the first ten seeds violate it
+at 5\% or more of their placements.
 
 \paragraph{Stress score.} For each catchment, each test's mean violation (the amount by which it exceeds its
 tolerance) is ranked across the seeds of one configuration, with mid-ranks for ties and rank 1 for the fewest
@@ -366,10 +461,11 @@ covered the truth in at least 93.5\% of replicates and the 97.5\% interval in at
 at a true $\Delta\rho$ of zero, and the reduced score falsely supported claim A in at most 4.0\% of replicates. The
 confidence level is set by a rule fixed in advance: 95\% if the full-size simulation (500 replicates of 1,000 draws)
 gives coverage of at least 0.93 in every setting, otherwise the smaller of 97.5\% and 99\% that reaches 0.95.
-\pending{Full-size result and chosen level.}
+\filled{ocfull}{Full-size result and chosen level.}
 
 \paragraph{Pre-registration.} The tests, scores, decision rule, seed count and level rule were fixed on 21
-December 2026, before the first Gate~1 model was trained \pending{commit hash and OSF or repository link}. Gates 2 and 3 are registered before any CAMELS-US or electricity out-of-distribution result is seen.
+December 2026, before the first Gate~1 model was trained (tag \texttt{gate1-prereg}, commit \texttt{b855c3f}, in the repository
+under Code availability). Gates 2 and 3 are registered before any CAMELS-US or electricity out-of-distribution result is seen.
 
 \subsection*{Theory}
 
@@ -400,23 +496,53 @@ $\tfrac{\bar u}{2}\big(\sum_{\tau > \tau_{\max}} |\hat h(\tau)| - \varepsilon_{\
 \end{lemma}
 
 For nonlinear models we claim only local certificates, from small pulses at placements where a linearity check
-passes (the response to $2\alpha$ within 10\% of twice the response to $\alpha$). \pending{Share of placements that
-pass, by architecture; comparison with the worst error found by a derivative-free search. A general result for
-fading-memory operators~\cite{boyd1985} and its relation to out-of-domain theory for dynamical
-systems~\cite{goring2024}.}
+passes (the response to $2\alpha$ within 10\% of twice the response to $\alpha$). The search maximises the error over admissible inputs with CMA-ES (1,000 evaluations at each of 200 placements per
+family). \filled{linshare}{Share of placements that pass, by architecture; comparison with the worst error found by
+a derivative-free search.} \pending{A general result for fading-memory operators~\cite{boyd1985} and its relation to
+out-of-domain theory for dynamical systems~\cite{goring2024}.}
 
 \subsection*{Real data, baselines and training with the tests}
 
-\pending{CAMELS-US: 531 basins~\cite{newman2015,addor2017}, the standard regional protocol~\cite{kratzert2019}
-and four splits, including a differential split-sample test~\cite{klemes1986}. Electricity demand: hourly demand
-by balancing authority from EIA-930~\cite{eia930} with population-weighted temperature; extreme seasons and
-held-out regions. Baselines: water-balance error, input-gradient norm, an elasticity check, distance from the seed
-median, agreement-on-the-line~\cite{baek2022}, MC dropout~\cite{gal2016} and deep-ensemble
-disagreement~\cite{lakshminarayanan2017}. Training penalty: soft hinges on the same tests, compared with
-MC-LSTM~\cite{hoedt2021}, a differentiable hybrid model~\cite{feng2022}, Jacobian regularisation~\cite{hoffman2019}
-and weight decay, with the conservation bound set from the runoff ratio plus a margin because strict mass closure
-can cost skill on extremes~\cite{frame2022,frame2023}; process-guided learning is the closest related
-approach~\cite{read2019}.}
+\paragraph{CAMELS-US.} We use the 531 basins of the standard selection~\cite{newman2015,addor2017} with Daymet
+forcing (precipitation, radiation, maximum and minimum temperature, vapour pressure), the 27 standard static
+attributes, water years 1981--2014 and the regional set-up of ref.~\cite{kratzert2019}. Four splits test four kinds of
+shift: a differential split-sample test~\cite{klemes1986} that trains on each basin's years with the lowest and tests on
+those with the highest temperature-minus-precipitation score; training on humid basins (aridity below 1) and testing
+on arid ones; testing on the years with a flow above the basin's 99th percentile; and training on 1981--1999 and
+testing on 2006--2014. Every fourth year of each training pool validates. Each split has 40 seeds of the 64-unit LSTM,
+and the first and last splits also have the 50-model zoo. H2 holds in a split if $\Delta\rho \ge 0.2$ and its
+one-sided bootstrap $p$-value, Holm-adjusted over the four splits, is below $(1-\text{level})/2$; Gate~2 passes if
+H2 holds in at least two splits.
+
+\paragraph{Electricity demand.} Hourly demand by balancing authority comes from EIA-930~\cite{eia930} for 2016--2025,
+without imputation; outage-like drops (at least six hours below 70\% of the same hour's median over the surrounding
+28 days) and documented emergencies are removed, and authorities with a median demand below 500\,MWh or demand in
+fewer than 85\% of hours are left out. Temperature is ERA5 2\,m temperature at each of the authority's counties,
+weighted by the county's 2020 population. Inputs are temperature, local hour, weekday, federal holidays and day of
+year; the target is demand divided by a log-linear trend fitted on the training days. The main shift is each
+authority's most extreme summer and winter (most cooling and heating degree-days); the second holds out the coldest
+and warmest fifth of authorities. Each shift has 20 LSTM seeds and the 50-model zoo, with 336-hour windows. Gate~3
+passes if $\Delta\rho \ge 0.2$ with its interval above zero in the extreme seasons at zoo or architecture level, and
+at seed level too where seeds differ (across-seed SD of out-of-distribution NSE of 0.05 or more).
+
+\paragraph{Baselines.} Water-balance error, input-gradient norm, an elasticity check, distance from the seed median,
+agreement-on-the-line~\cite{baek2022}, MC dropout~\cite{gal2016} and deep-ensemble
+disagreement~\cite{lakshminarayanan2017}, each compared with the stress score by the same $\Delta\rho$, with Holm
+correction across baselines.
+
+\paragraph{Training with the tests.} The penalty applies soft hinges to the battery's own tests and tolerances. In
+90\% of updates it uses one rain pulse (at $\alpha$ and $2\alpha$) with the conservation, sign and magnitude tests on
+exact partial sums over 30 or 90 days, and one dry spell; in the other 10\% it uses the full horizon for the memory
+and warm-spell tests on a grid of lags. Paired passes run with dropout off, on start days at least 15 days from any
+evaluation start. The weight is balanced to the data loss after the first epoch and multiplied by 0.01, 0.1, 1 or 10;
+we keep the largest multiplier whose validation NSE stays within the across-seed SD of the unpenalised model, after a
+two-epoch warm-up. On CAMELS-US the conservation bound is the runoff ratio plus a margin, because strict mass closure
+can cost skill on extremes~\cite{frame2022,frame2023}. The same rule sets the weight of three generic controls:
+Jacobian regularisation~\cite{hoffman2019}, weight decay and a plain penalty on response size. The domain comparators
+are MC-LSTM~\cite{hoedt2021}; a hybrid model in which an LSTM sets the parameters of a conceptual model, standing in
+for differentiable hybrids~\cite{feng2022}; a penalty that pulls the model's rainfall elasticity of flow towards the
+observed one; and training on synthetic extremes, made by enlarging storms and adding the conceptual model's response
+to them. Process-guided learning is the closest related approach~\cite{read2019}.
 
 \subsection*{Data availability}
 
@@ -425,8 +551,9 @@ available. \pending{Archive of pulse responses on Zenodo.}
 
 \subsection*{Code availability}
 
-\pending{GitHub repository and Zenodo DOI: generator, stress-test library, decision-rule simulation, training
-configurations and analysis scripts.}
+The generator, stress-test library, decision-rule simulations, trainer, training configurations, analysis scripts
+and the scripts that draw every figure and fill every number in this paper from the results are at
+\url{https://github.com/majid828/accurate-today-wrong-tomorrow}. \pending{Zenodo DOI of the archived release.}
 
 \subsection*{Author contributions, competing interests, acknowledgements}
 
@@ -472,8 +599,9 @@ Test & Pass if & Placements & Pass (\%) & Worst (\%) & Scored\\
 \centering\small
 \caption{\textbf{Behaviour of the Gate~1 rule in simulation.} Probability of passing at stage A and after the
 second stage, by the true advantage $\Delta\rho$ of the stress score, as the range over four settings
-($\rho(\mathrm{val})$ of 0 or 0.3, a share of seed effects common to all catchments of 0.2 or 0.5). 200 replicates of
-500 bootstrap draws per setting; the full-size run will replace these values. \pending{full-size values.}}
+($\rho(\mathrm{val})$ of 0 or 0.3, a share of seed effects common to all catchments of 0.2 or 0.5).
+\filled{edtableocsize}{200 replicates of 500 bootstrap draws per setting; the full-size run will replace these
+values}.}
 \label{tab:oc}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
@@ -485,6 +613,24 @@ True $\Delta\rho$ & Stage A & Final & Stage A & Final & Stage A & Final\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\IfFileExists{ed_table_oc23.tex}{%
+\begin{table}[h]
+\centering\small
+\caption{\textbf{Behaviour of the Gate~2 and Gate~3 rules in simulation.} Probability of passing by the true
+advantage $\Delta\rho$ of the stress score, as the range over settings ($\rho(\mathrm{val})$ of 0 or 0.3, a share of
+effects common to all sites of 0.2 or 0.5), at three interval levels. Gate~2: 531 basins, 40 seeds, four splits with
+Holm correction, H2 in at least two. Gate~3: the authorities kept by the data checks, at zoo (50 models),
+architecture (10) and seed (20) level, with two shifted seasons.}
+\label{tab:oc23}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & True $\Delta\rho$ & 95\% & 97.5\% & 99\%\\
+\midrule
+\inputrows{ed_table_oc23.tex}
+\bottomrule
+\end{tabular}
+\end{table}}{}
 
 %==================================================================================================
 \clearpage

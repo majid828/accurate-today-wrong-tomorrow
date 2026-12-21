@@ -1,7 +1,10 @@
 """The fixed learning-rate rule and the zoo's configurations.
 
     python -m zoo.sweep sweep --base base.json --prefix zoo --out configs/
-    python -m zoo.sweep zoo   --base base.json --prefix zoo --runs runs/ --out configs/
+    python -m zoo.sweep zoo   --base base.json --prefix zoo --runs runs/ --out configs/ [--sweep-prefix P]
+
+--sweep-prefix names the sweep's runs when one sweep serves several zoos (CAMELS-US dsst and prepost, both
+electricity shifts): each zoo then gets its own --prefix, so their run names differ.
 
 Rule (plan, Phase 3a): per family, the small size with seed 1 is trained at three rates, 1e-4, 3e-4 and
 1e-3; the rate whose run reaches the highest median validation NSE (at its best epoch) is used for both
@@ -66,12 +69,13 @@ if __name__ == "__main__":
     ap.add_argument("--prefix", default="zoo")
     ap.add_argument("--runs", type=Path, help="(zoo) folder of the sweep runs")
     ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--sweep-prefix", help="(zoo) prefix of the sweep runs, if not --prefix")
     a = ap.parse_args()
     base = json.loads(a.base.read_text())
     if a.what == "sweep":
         ps = write(sweep_configs(base, a.prefix), a.out)
     else:
-        t = choose_rates(a.runs or Path(base["run_dir"]), a.prefix)
+        t = choose_rates(a.runs or Path(base["run_dir"]), a.sweep_prefix or a.prefix)
         t.to_csv(a.out.parent / f"{a.prefix}_learning_rates.csv", index=False) if a.out.parent.exists() else None
         rates = dict(zip(t.loc[t["chosen"], "family"], t.loc[t["chosen"], "lr"]))
         print(t.to_string(index=False))

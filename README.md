@@ -16,9 +16,9 @@ shift better than validation accuracy and other label-free estimators.
 | Stage | What | Status |
 |---|---|---|
 | Phase 0 | Synthetic catchments, stress-test library, validity check on the truth, simulation of the decision rule, training pipeline | done |
-| Gate 1 | Seed-level test on 100 synthetic catchments (40 seeds, 2 LSTM sizes, 3 shifts) | rules registered; runs to do |
-| Gate 2 | 531 CAMELS-US basins, four out-of-distribution splits | to do |
-| Gate 3 | Hourly electricity demand | to do |
+| Gate 1 | Seed-level test on 100 synthetic catchments (40 seeds, 2 LSTM sizes, 3 shifts) | rules registered; runs on dualearth1 |
+| Phases 3-6 | Model zoo, theory, CAMELS-US (Gate 2), electricity demand (Gate 3), training with the tests, consequence, figures | code written and dry-run on stand-in data; rules drafted in `DECISIONS_phase3-6.md` |
+| Gates 2-3 | 531 CAMELS-US basins (four splits); hourly electricity demand (two shifts) | runs after the Phases 3-6 freeze |
 
 ## Layout
 
@@ -33,11 +33,24 @@ synthetic/            Phase 0 and Gate 1 (synthetic catchments)
   gate1_pipeline/     NeuralHydrology configs, Slurm scripts, evaluation, battery, decision
   tests/              7 tests (pytest)
   results/            Phase 0 result tables and the catchment figure
+zoo/                  one PyTorch trainer for five model families, the job queue, the synthetic zoo (Phase 3a),
+                      training with the tests and its comparators (Phase 4)
+theory/               linear suite and local certificates (Propositions 1-2, Lemma 3)
+camels/               CAMELS-US loader, splits, constraints and Gate 2
+power/                electricity demand: downloads, population-weighted temperature, splits, tests and Gate 3
+consequence/          projected against true or observed change under each selection rule (Phase 6)
+figures/              one script per figure, the manuscript filler and stand-in results to test them
+DECISIONS_phase3-6.md the rules of Phases 3-6 (frozen by commit before any CAMELS-US out-of-distribution result)
+RUN.md                every command of the study, in the order the gates allow
 paper/                manuscript (LaTeX + BibTeX)
 docs/research_plan.tex   the full research plan
 ```
 
-## Running Gate 1 on a GPU cluster
+## Running the study
+
+`RUN.md` lists every stage after Gate 1. Gate 1 itself:
+
+### Gate 1 on a GPU cluster
 
 ```bash
 git clone https://github.com/majid828/<this-repo>.git
