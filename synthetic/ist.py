@@ -104,7 +104,6 @@ def lagged_response(P: np.ndarray, T: np.ndarray, Q: np.ndarray, rows: np.ndarra
     standardised, with an annual cycle): a data-derived partial dependence. Returns the cumulative rain
     and temperature responses and the rain kernel's e-folding time (a cross-check of the recession time
     scale, in the spirit of ERRA, not ERRA itself)."""
-    n = len(Q)
     idx = rows[rows >= lags]
     Xp = np.stack([P[idx - l] for l in range(lags)], 1)
     Xt = np.stack([T[idx - l] for l in range(lags)], 1)
@@ -216,7 +215,7 @@ def split_half_validity(P: np.ndarray, T: np.ndarray, Q: np.ndarray, dates: pd.D
 def eligible(test: str, i: int, rain: np.ndarray, temp: np.ndarray, flow: np.ndarray, const: pd.DataFrame,
              start: int, end: int) -> np.ndarray:
     """Start days of a test in site i between start and end (as stress_tests._eligible)."""
-    P, T, Q = rain[:, i], temp[:, i], flow[:, i]
+    T, Q = temp[:, i], flow[:, i]
     H = 120 if test == "T6" else int(const.loc[i, "H"])      # as registered: T6_snowfree keeps the site's H
     t = np.arange(max(start, 120), end - H)
     if test in ("T1", "T8", "T7_snowfree"):
@@ -237,17 +236,25 @@ def eligible(test: str, i: int, rain: np.ndarray, temp: np.ndarray, flow: np.nda
 
 
 def placements(test: str, rain, temp, flow, dates: pd.DatetimeIndex, const: pd.DataFrame, train_rows: np.ndarray,
-               start: int, end: int, n_place: int = 50, seed: int = 0) -> list[np.ndarray]:
-    """n_place start days per site, spread evenly over 4 seasons x 2 flow states (as stress_tests.placements)."""
+               start: int, end: int, n_place: int = 50, seed: int = 0, allowed: np.ndarray | None = None,
+               sites=None) -> list[np.ndarray]:
+    """n_place start days per site, spread evenly over 4 seasons x 2 flow states (as stress_tests.placements).
+    allowed (T, S) bool, if given, restricts start days to each site's own days (its training years);
+    sites, if given, limits the sites (others get no placements)."""
     rng = np.random.default_rng(seed)
     month = dates.month.values
     season = np.select([np.isin(month, [12, 1, 2]), np.isin(month, [3, 4, 5]), np.isin(month, [6, 7, 8])], [0, 1, 2], 3)
     out = []
     for i in range(rain.shape[1]):
+        if sites is not None and i not in sites:
+            out.append(np.array([], dtype=int)); continue
         t = eligible(test, i, rain, temp, flow, const, start, end)
+        if allowed is not None:
+            t = t[allowed[t, i]]
         if len(t) == 0:
             out.append(t); continue
-        qmed = np.nanmedian(flow[train_rows, i])
+        rows_i = train_rows if allowed is None else np.where(allowed[:, i])[0]
+        qmed = np.nanmedian(flow[rows_i, i])
         stratum = season[t] * 2 + (flow[t - 1, i] > qmed)
         groups = [rng.permutation(t[stratum == s]) for s in range(8)]
         groups = [g for g in groups if len(g)]

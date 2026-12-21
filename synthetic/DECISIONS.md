@@ -208,3 +208,6 @@ SHA-256 prefixes of the files this file refers to, at registration:
 - 21 Dec 2026, operational: `ist.py` (d385a064772f9547), the domain-general battery and data-derived
   recipes for later phases; `tests/test_ist.py` (999e8394d049f5c5) checks that it reproduces
   `stress_tests.run_battery` exactly. Not used by Gate 1.
+- 21 Dec 2026, operational: `ist.py` (721695a445b413fc) gains per-site start-day masks for placements
+  (`allowed`, `sites`), used by the CAMELS-US splits and the remedy, and loses two unused variables;
+  `tests/test_ist.py` still shows that it reproduces `stress_tests.run_battery` exactly. Not used by Gate 1.

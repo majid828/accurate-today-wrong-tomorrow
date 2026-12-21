@@ -15,6 +15,13 @@ phase0_data/
 **/gate1_pipeline/battery_timing.csv
 **/gate1_pipeline/outcomes/
 **/gate1_pipeline/battery_timing/
+**/gate1_pipeline/sims/
+**/gate1_pipeline/baselines/
+**/gate1_pipeline/decomp/
+**/gate1_pipeline/gate1_secondary/
+**/gate1_pipeline/gate1_outcomes.csv
+**/gate1_pipeline/nh_check/
+theory_results/
 *.partial
 *.pt
 *.nc

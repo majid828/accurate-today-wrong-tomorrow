@@ -9,5 +9,6 @@ matplotlib
 ruamel.yaml
 tqdm
 statsmodels
+cma
 pytest
 neuralhydrology==1.13.0

@@ -14,6 +14,7 @@ dependencies:
   - ruamel.yaml
   - tqdm
   - statsmodels       # mixed-effects model of the secondary analyses
+  - cma               # CMA-ES worst-case search (theory/certificates.py)
   - pytest
   - pip
   - pip:
