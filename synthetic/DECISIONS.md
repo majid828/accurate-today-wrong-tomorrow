@@ -140,3 +140,9 @@ SHA-256 prefixes of the files this file refers to, at registration:
 - 21 Dec 2026: first version.
 - 21 Dec 2026, clerical: the registration is identified by commit `dbc21e8` instead of the tag
   `gate1-prereg`, which could not be pushed. No rule changed.
+- 21 Dec 2026, operational: added `gate1_pipeline/run_queue.py` (runs the jobs on one machine with several
+  GPUs, without Slurm; new file f718152200e97bc7). `evaluate_shifts.py` gained a single-run mode
+  and now takes the noise level of the shifted data from the run's own config, so half-noise runs are scored
+  on half-noise shifts (1854e2ed83524253); `run_battery.py` likewise takes the run's
+  own noise level and writes its table only when complete (169208988c231f43). No model
+  had been trained. No rule changed.

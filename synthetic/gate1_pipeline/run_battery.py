@@ -26,7 +26,10 @@ from nh_wrapper import NHModel, inputs_from_dataset  # noqa: E402
 
 
 def main(run: Path, phase0: Path, out: Path, outcomes: Path | None = None, epoch: int | None = None,
-         noise: str = "primary", device: str = "cpu", batch: int = 4096, limit: int | None = None):
+         noise: str | None = None, device: str = "cpu", batch: int = 4096, limit: int | None = None):
+    if noise is None:      # the run's own noise level: its data_dir is <phase0>/<noise>/hist
+        from neuralhydrology.utils.config import Config
+        noise = Path(Config(Path(run) / "config.yml").data_dir).parent.name
     if epoch is None and outcomes is not None:
         o = pd.read_csv(outcomes)
         epoch = int(o.loc[o["run"] == run.name, "epoch"].iloc[0])
@@ -43,7 +46,9 @@ def main(run: Path, phase0: Path, out: Path, outcomes: Path | None = None, epoch
     tab.insert(0, "run", run.name)
     tab["basin"] = [basins[c] for c in tab["catchment"]] if "catchment" in tab else None
     out.parent.mkdir(parents=True, exist_ok=True)
-    tab.to_csv(out, index=False)
+    tmp = out.with_suffix(".partial")
+    tab.to_csv(tmp, index=False)
+    tmp.replace(out)       # the table appears only when the battery is complete
     n = sum(len(p) for v in pl.values() for p in v)
     print(f"{run.name}: epoch {model.epoch}, {n} placements, {len(tab)} rows, {time.time() - t:.0f} s on {device}")
 
@@ -55,7 +60,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--outcomes", type=Path)
     ap.add_argument("--epoch", type=int)
-    ap.add_argument("--noise", default="primary")
+    ap.add_argument("--noise", default=None, help="default: the run's own noise level")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--batch", type=int, default=4096)
     ap.add_argument("--limit", type=int)

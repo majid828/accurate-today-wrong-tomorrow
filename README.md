@@ -50,7 +50,8 @@ python prepare_phase0.py --out /scratch/$USER/phase0_data
 ```
 
 Then follow `synthetic/gate1_pipeline/README.md`: decision-rule simulation, configs, training,
-shift evaluation, stress battery and the decision. Install the PyTorch build that matches the cluster's
+shift evaluation, stress battery and the decision. On a Slurm cluster use the `.sbatch` scripts; on a single
+multi-GPU machine use `run_queue.py`, which spreads the jobs over the GPUs and can be stopped and resumed. Install the PyTorch build that matches the cluster's
 CUDA version before `neuralhydrology` if the default one does not see the GPU.
 
 ## Pre-registration

@@ -36,6 +36,28 @@ The rules every step follows are in `../DECISIONS.md`.
    `gate1_decision.json`, `gate1_pairs.csv` and `gate1_scores.csv`. If the verdict is inconclusive, run stage B
    once (commands at the top of `make_configs.py`) and rerun this step on all runs.
 
+## On one machine without Slurm (dualearth1: 2 × RTX 6000 Ada, 128 cores)
+
+Steps 0–3 as above. Then, from `synthetic/gate1_pipeline` and inside `tmux` or `screen` (so a closed
+terminal does not stop the queue):
+
+```bash
+# timing first: 2 regional and 10 local trainings
+python run_queue.py train --gpus 0 1 --per-gpu 4 --first 12
+# then all of them (the 12 already done are skipped)
+python run_queue.py train --gpus 0 1 --per-gpu 4
+python run_queue.py evaluate --phase0 $PHASE0 --gpus 0 1 --per-gpu 4
+# battery timing on a few runs, in its own folder, then the full battery
+python run_queue.py battery --phase0 $PHASE0 --gpus 0 1 --per-gpu 2 --first 2 --limit 2 --battery-dir battery_timing
+python run_queue.py battery --phase0 $PHASE0 --gpus 0 1 --per-gpu 2
+python analyse_gate1.py --outcomes gate1_outcomes.csv --battery battery/ --oc ../results/oc_full_summary.csv --out gate1_result/
+```
+
+Each job gets one GPU (`CUDA_VISIBLE_DEVICES`); `--per-gpu` jobs share it. The queue prints each job as it
+ends with an estimate of the time left, writes one log per job in `logs/<step>/`, lists failures in
+`logs/<step>/failed.txt`, and skips finished jobs when started again, so Ctrl+C is safe. If the GPUs are not
+busy (`nvidia-smi`), raise `--per-gpu`; if memory runs short, lower it.
+
 `nh_wrapper.NHModel` predicts each day from the 730 days ending on it, from a zero state, as
 NeuralHydrology's tester does (checked against the tester: largest relative difference 6.2e-7 over 125
 basin-days). Static attributes go in alphabetically, as NeuralHydrology feeds them.

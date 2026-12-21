@@ -13,6 +13,9 @@ phase0_data/
 **/gate1_pipeline/gate1_result/
 **/gate1_pipeline/runs.txt
 **/gate1_pipeline/battery_timing.csv
+**/gate1_pipeline/outcomes/
+**/gate1_pipeline/battery_timing/
+*.partial
 *.pt
 *.nc
 *.pkl
