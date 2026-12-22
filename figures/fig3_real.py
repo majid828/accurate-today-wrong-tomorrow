@@ -152,7 +152,8 @@ def panel_d(ax, R):
     ax.legend(uniq.values(), uniq.keys(), loc="upper left", bbox_to_anchor=(-0.02, -0.2), ncol=2,
               handletextpad=0.3)
     verdict = "pass" if g.get("gate3_pass") else "fail"
-    st.note(ax, f"Gate 3: {verdict}; claim {g.get('claim', 'n.a.')}.", x=0.0, y=-0.36)
+    claim = g.get("claim")
+    st.note(ax, f"Gate 3: {verdict}" + (f"; claim {claim}." if claim else "."), x=0.0, y=-0.36)
 
 
 def make(R: Results):

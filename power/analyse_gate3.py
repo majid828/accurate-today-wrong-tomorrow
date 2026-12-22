@@ -225,6 +225,8 @@ def main(seeds: Path, zoo: Path | None, seeds_regions: Path | None, zoo_regions:
     heat = [es[k]["S_heat_vs_val"] for k in upper]
     if len([f for f in kept if f in IP.SCORE_FAMILIES["S_heat"]]) < 2:
         result["claim"] = "not testable"
+    elif not result["gate3_pass"]:                  # a claim is read only at a passing level (DECISIONS 5)
+        result["claim"] = None
     else:
         result["claim"] = "A" if any(h["est"] > 0 and h["ci"][0] > 0 for h in heat if isinstance(h, dict)) else "B"
     (out_dir / "gate3_decision.json").write_text(json.dumps(result, indent=2, default=float))

@@ -421,7 +421,8 @@ temperature, and its relaxation time is the time constant (6 to 120 hours) of sm
 hourly demand anomaly. Heat and cold spells of 3 and 6\,$^\circ$C for 72 hours test the sign of the response (T7), its
 growth from 3 to 6\,$^\circ$C (T8) and its decay after the spell (T3); mild windows test that $\pm2\,^\circ$C does not
 raise demand (T6). A test family enters the electricity score only if at least 10\% of the first ten seeds violate it
-at 5\% or more of their placements.
+at 5\% or more of their placements. \filled{realvalidity}{Margins chosen and pairs removed by the split-half check on
+CAMELS-US and electricity demand.}
 
 \paragraph{Stress score.} For each catchment, each test's mean violation (the amount by which it exceeds its
 tolerance) is ranked across the seeds of one configuration, with mid-ranks for ties and rank 1 for the fewest
@@ -520,7 +521,9 @@ without imputation; outage-like drops (at least six hours below 70\% of the same
 28 days) and documented emergencies are removed, and authorities with a median demand below 500\,MWh or demand in
 fewer than 85\% of hours are left out. Temperature is ERA5 2\,m temperature at each of the authority's counties,
 weighted by the county's 2020 population. Inputs are temperature, local hour, weekday, federal holidays and day of
-year; the target is demand divided by a log-linear trend fitted on the training days. The main shift is each
+year; the target is demand divided by a log-linear trend fitted on the training days (for held-out authorities,
+which have no training days, by their mean demand, so that the test is of the response to temperature, not of the
+level of demand). The main shift is each
 authority's most extreme summer and winter (most cooling and heating degree-days); the second holds out the coldest
 and warmest fifth of authorities. Each shift has 20 LSTM seeds and the 50-model zoo, with 336-hour windows. Gate~3
 passes if $\Delta\rho \ge 0.2$ with its interval above zero in the extreme seasons at zoo or architecture level, and
@@ -614,6 +617,23 @@ True $\Delta\rho$ & Stage A & Final & Stage A & Final & Stage A & Final\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\IfFileExists{ed_table_realvalidity.tex}{%
+\begin{table}[h]
+\centering\small
+\caption{\textbf{Data-derived constraints on real data.} Sites with training data, the conservation margin $m$ chosen
+by the split-half rule (CAMELS-US), and the number of site--test pairs that failed the split-half check (odd against
+even training years) and were left out of the score. Electricity: T1 and T4 are not used; held-out authorities have
+no training data and are scored at model level.}
+\label{tab:realvalidity}
+\begin{tabular}{@{}lccrrrrrr@{}}
+\toprule
+ & Sites & $m$ & T1 & T3 & T4 & T6 & T7 & T8\\
+\midrule
+\inputrows{ed_table_realvalidity.tex}
+\bottomrule
+\end{tabular}
+\end{table}}{}
 
 \IfFileExists{ed_table_oc23.tex}{%
 \begin{table}[h]

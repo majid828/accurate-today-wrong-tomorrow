@@ -4,7 +4,7 @@ Order of work on the cluster. Run everything from the `synthetic/` folder unless
 `$PHASE0` is a scratch folder for the generated data (a few GB), for example `/scratch/$USER/phase0_data`.
 The rules every step follows are in `../DECISIONS.md`.
 
-0. **Tests** (CPU, under a minute): `python -m pytest tests -q`. All 7 must pass.
+0. **Tests** (CPU, under a minute): `python -m pytest tests -q`. All must pass.
 1. **Data** (CPU, about 10 s): `python prepare_phase0.py --out $PHASE0`
    writes the NeuralHydrology datasets (primary and half noise × hist, S1, S2, S3), the basin lists
    (including `basins_local20.txt` and `basins_stageB_new15.txt` for stage B), the catchment constants

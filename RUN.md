@@ -48,6 +48,7 @@ python synthetic/oc_gates23.py gate2 --reps 200 --boot 1000 --workers 64 --out $
 python -m power.download pudl --out ~/power_raw && python -m power.download census --out ~/power_raw
 python -m power.download era5 --out ~/power_raw --workers 4                # needs ~/.cdsapirc (Copernicus account)
 python -m power.setup --raw ~/power_raw --root ~/power_runs                # prints the authorities kept
+mkdir -p $R/power/constraints && cp ~/power_runs/constraints/{info_*.json,exclusions_*.csv,const_*.csv} $R/power/constraints/
 python synthetic/oc_gates23.py gate3 --reps 200 --boot 1000 --workers 64 --authorities <kept> --out $R/oc/oc_gate3.csv
 ```
 
@@ -82,6 +83,7 @@ mkdir -p $R/zoo/synthetic && cp ~/zoo_runs/out/zoo_result.json $R/zoo/synthetic/
 
 ```bash
 python -m camels.setup --camels $CAMELS --root ~/camels_runs --workers 64
+mkdir -p $R/camels/constraints && cp ~/camels_runs/constraints/margin_*.json $R/camels/constraints/
 for split in dsst humid_arid extremes prepost; do
   for s in train evaluate battery baselines mcdropout; do
     python -m zoo.queue $s --experiment ~/camels_runs/exp_$split.json --gpus 0 1 --per-gpu 4; done; done

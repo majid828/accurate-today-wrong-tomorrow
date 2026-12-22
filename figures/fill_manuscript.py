@@ -17,6 +17,7 @@ from a results file, and none is rounded to a nicer value.
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -315,6 +316,42 @@ def consequence(R: Results) -> dict:
     return out
 
 
+FAMS = ("T1", "T3", "T4", "T6", "T7", "T8")
+
+
+def real_validity(R: Results) -> tuple[dict, str | None]:
+    """The split-half check of the data-derived constraints: per CAMELS-US split and electricity shift, the
+    sites with training data, the conservation margin, and the site-family pairs it excluded (electricity:
+    among authorities with training data only; held-out authorities have none and are not scored)."""
+    rows, cam = [], []
+    for p in R.glob("camels_margins"):
+        j = json.loads(p.read_text())
+        n, ex = int(j.get("basins_with_training", 0)), j.get("exclusions_by_family", {})
+        rows.append(f"CAMELS-US, {SPLIT.get(j['split'], j['split'])} & {n} & {j['margin']:g} & "
+                    + " & ".join(str(int(ex.get(f, 0))) for f in FAMS) + "\\\\")
+        cam.append((j["split"], n, j["margin"], sum(int(v) for v in ex.values())))
+    for p in R.glob("power_constraints"):
+        split = json.loads(p.read_text())["split"]
+        const = pd.read_csv(p.parent / f"const_{split}.csv", index_col=0)
+        ex = pd.read_csv(p.parent / f"exclusions_{split}.csv", dtype={"basin": str})
+        trained = set(const.index[const["T_h"].notna()])
+        cnt = ex[ex["catchment"].isin(trained)].groupby("family").size().to_dict()
+        name = {"extreme_seasons": "extreme seasons", "held_out_regions": "held-out regions"}.get(split, split)
+        rows.append(f"Electricity, {name} & {len(trained)} & -- & "
+                    + " & ".join("--" if f in ("T1", "T4") else str(int(cnt.get(f, 0))) for f in FAMS) + "\\\\")
+    out = {}
+    if cam:
+        margins = {m for _, _, m, _ in cam}
+        mtext = (f"{margins.pop():g} for {'both splits' if len(cam) == 2 else 'every split'}" if len(margins) == 1
+                 else joined([f"{m:g} for {SPLIT.get(s, s)}" for s, _, m, _ in cam]))
+        removed = [f"{e} of {len(FAMS) * n} basin--test pairs for {SPLIT.get(s, s)}" if i == 0
+                   else f"{e} of {len(FAMS) * n} for {SPLIT.get(s, s)}" for i, (s, n, _, e) in enumerate(cam)]
+        out["realvalidity"] = ("On CAMELS-US the conservation margin was " + mtext
+                               + ", and the split-half check removed " + joined(removed)
+                               + " (Extended Data Table~\\ref{tab:realvalidity}).")
+    return out, ("\n".join(rows) + "\n") if rows else None
+
+
 def counts(R: Results) -> dict:
     total = 0
     if R.has("gate1_decision"):
@@ -384,6 +421,7 @@ def fills(R: Results) -> dict:
     F = {}
     for f in (gate1, real, theory, remedy, consequence, counts):
         F.update(f(R))
+    F.update(real_validity(R)[0])
     F.update(intro(F))
     if R.has("oc_gate1"):
         s = R.csv("oc_gate1")
@@ -404,6 +442,9 @@ def write(R: Results, paper: Path) -> dict:
     t = ed_oc23(R)
     if t:
         (paper / "ed_table_oc23.tex").write_text(t)
+    t = real_validity(R)[1]
+    if t:
+        (paper / "ed_table_realvalidity.tex").write_text(t)
     return F
 
 

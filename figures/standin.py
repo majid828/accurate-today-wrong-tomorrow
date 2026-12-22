@@ -138,13 +138,21 @@ def main(out: Path, zoo_dryrun=None, camels_dryrun=None, remedy_dryrun=None, pow
         log["gate2"] = _copy(c / "gate2_result", R / "camels" / "gate2", ["gate2_decision.json", "gate2_comparisons.csv"])
         cons = sorted((c / "consequence").glob("consequence_*.json"))
         log["consequence_camels"] = _copy(c / "consequence", R / "consequence" / "camels", [p.name for p in cons])
+        mj = sorted((c / "constraints").glob("margin_*.json"))
+        log["camels_margins"] = _copy(c / "constraints", R / "camels" / "constraints", [p.name for p in mj])
         for z in sorted(c.glob("zoo_*/zoo_result.json")):
             log[z.parent.name] = _copy(z.parent, R / "camels" / z.parent.name, ["zoo_result.json"])
     if remedy_dryrun:
         log["remedy"] = _copy(Path(remedy_dryrun), R / "remedy" / "synthetic_lstm",
                               ["remedy_result.json", "tradeoff.csv", "arms.csv"])
     if power_dryrun:
-        log["gate3"] = _copy(Path(power_dryrun), R / "power" / "gate3", ["gate3_decision.json"])
+        pd_ = Path(power_dryrun)
+        log["gate3"] = _copy(pd_ / "gate3_result" if (pd_ / "gate3_result").exists() else pd_, R / "power" / "gate3",
+                             ["gate3_decision.json"])
+        cons = pd_ / "constraints"
+        names = [p.name for p in cons.glob("*_*") if p.suffix in (".json", ".csv") and p.name.split("_")[0] in
+                 ("info", "exclusions", "const")] if cons.exists() else []
+        log["power_constraints"] = _copy(cons, R / "power" / "constraints", names)
     if oc23:
         o = Path(oc23)
         (R / "oc").mkdir(parents=True, exist_ok=True)
@@ -165,7 +173,7 @@ if __name__ == "__main__":
     ap.add_argument("--zoo-dryrun", type=Path)
     ap.add_argument("--camels-dryrun", type=Path)
     ap.add_argument("--remedy-dryrun", type=Path, help="folder holding remedy_result.json, tradeoff.csv, arms.csv")
-    ap.add_argument("--power-dryrun", type=Path, help="folder holding gate3_decision.json")
+    ap.add_argument("--power-dryrun", type=Path, help="the power.dryrun root (gate3_result/, constraints/)")
     ap.add_argument("--oc23", type=Path)
     ap.add_argument("--oc", action="store_true")
     a = ap.parse_args()

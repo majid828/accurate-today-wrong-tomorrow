@@ -154,8 +154,9 @@ change; after the freeze, changes go in the change log with date and reason. Gat
 - **Gate 3** (`power/analyse_gate3.py`): H2 at a level if delta rho >= 0.2 with the interval above 0; pass if
   H2 holds on extreme seasons at zoo or architecture level, and at seed level too when the median
   across-seed SD of OOD NSE is at least 0.05. Claim A if S_heat beats validation NSE (interval above 0) at a
-  passing level. Held-out regions is reported. Baselines at seed level with Holm: input gradient,
-  temperature-sensitivity plausibility, MC dropout, ensemble deviation, ALine-D.
+  passing level, claim B otherwise; no claim if no level passes. Held-out regions is reported. Baselines at
+  seed level with Holm: input gradient, temperature-sensitivity plausibility, MC dropout, ensemble deviation,
+  ALine-D.
 
 ## 6. Consequence (Phase 6)
 

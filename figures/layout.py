@@ -37,8 +37,10 @@ FILES = {
     "gate2": "camels/gate2/gate2_decision.json",
     "gate2_comparisons": "camels/gate2/gate2_comparisons.csv",
     "zoo_camels": "camels/zoo_*/zoo_result.json",           # one folder per zoo split: zoo_dsst, zoo_prepost
+    "camels_margins": "camels/constraints/margin_*.json",   # split-half check of the data-derived constraints
     # Electricity
     "gate3": "power/gate3/gate3_decision.json",
+    "power_constraints": "power/constraints/info_*.json",   # with exclusions_<split>.csv and const_<split>.csv
     # Remedy: one folder per experiment (synthetic_lstm, camels_dsst_lstm, ...)
     "remedy": "remedy/*/remedy_result.json",
     # Consequence

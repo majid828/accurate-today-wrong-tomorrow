@@ -31,7 +31,7 @@ synthetic/            Phase 0 and Gate 1 (synthetic catchments)
   oc_simulation.py    simulation of the Gate 1 decision rule (its operating characteristics)
   prepare_phase0.py   rebuilds the data, constants and test placements on any machine
   gate1_pipeline/     NeuralHydrology configs, Slurm scripts, evaluation, battery, decision
-  tests/              7 tests (pytest)
+  tests/              tests (pytest)
   results/            Phase 0 result tables and the catchment figure
 zoo/                  one PyTorch trainer for five model families, the job queue, the synthetic zoo (Phase 3a),
                       training with the tests and its comparators (Phase 4)
@@ -58,7 +58,7 @@ cd <this-repo>
 conda env create -f environment.yml        # or: pip install -r requirements.txt
 conda activate stress-tests
 cd synthetic
-python -m pytest tests -q                  # 7 tests, under a minute
+python -m pytest tests -q                  # all must pass (a few minutes)
 python prepare_phase0.py --out /scratch/$USER/phase0_data
 ```
 

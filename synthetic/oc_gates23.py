@@ -67,7 +67,8 @@ def analyse_k(data, n_boot, rng):
         Wc = rng.multinomial(C, np.full(C, 1.0 / C), size=b).astype(np.float32)
         vals.append(OC.summarise(delta_pairs(data, keep, Ws), Wc, sh))
     v = np.concatenate(vals)
-    out = dict(est=float(est), p_one=float(np.mean(v <= 0)))
+    v1 = v[~np.isnan(v)]
+    out = dict(est=float(est), p_one=float(max(np.mean(v1 <= 0), 1.0 / len(v1))))   # as boot_p in the real analyses
     for lev in LEVELS:
         a = (1 - lev) / 2
         out[f"lo_{lev}"], out[f"hi_{lev}"] = (float(x) for x in np.nanquantile(v, [a, 1 - a]))
@@ -138,6 +139,8 @@ def main(gate, reps, n_boot, workers, out, C=52, seed=2034, deltas=(0.0, 0.1, 0.
     else:
         res = [run(j) for j in jobs]
     df = pd.DataFrame([r for rows in res for r in rows])
+    from pathlib import Path
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out, index=False)
     cols = [c for c in df.columns if c.startswith("pass")]
     summ = df.groupby(["delta", "rho_val", "icc"])[cols].mean().reset_index()
