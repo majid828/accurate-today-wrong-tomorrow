@@ -28,6 +28,10 @@ GROUP = {"gate1_regional_A": "64 units", "gate1_regional_B": "128 units", "gate1
          "gate1_local_B": "128 units"}
 SPLIT = {"dsst": "warmer, drier years", "humid_arid": "humid to arid basins", "extremes": "years with extremes",
          "prepost": "later years"}
+EXPERIMENT = {"synthetic_lstm": "the synthetic catchments (LSTM)", "camels_dsst_lstm": "CAMELS-US warmer, drier years (LSTM)",
+              "camels_extremes_lstm": "CAMELS-US years with extremes (LSTM)",
+              "camels_dsst_transformer": "CAMELS-US warmer, drier years (Transformer)",
+              "camels_dsst_s4d": "CAMELS-US warmer, drier years (S4D)"}
 BASE = {"water_balance": "water-balance error", "input_gradient": "input-gradient norm",
         "elasticity": "elasticity plausibility", "mc_dropout": "MC-dropout spread",
         "ensemble_deviation": "distance from the seed median", "aline": "ALine-D"}
@@ -41,7 +45,21 @@ def n(x, d=2) -> str:
 
 
 def pct(x, d=0) -> str:
-    return f"{100 * float(x):.{d}f}\\%"
+    t = f"{100 * float(x):.{d}f}"
+    return f"{t[1:] if t.startswith('-') and float(t) == 0 else t}\\%"
+
+
+def spct(x, d=0) -> str:
+    """A signed percentage: +12\\% or $-$12\\%."""
+    t = f"{100 * float(x):+.{d}f}"
+    if float(t) == 0:
+        return f"{abs(float(t)):.{d}f}\\%"
+    return (t if t.startswith("+") else "$-$" + t[1:]) + "\\%"
+
+
+def has(r) -> bool:
+    """A delta-rho result with a finite estimate and interval."""
+    return isinstance(r, dict) and all(np.isfinite(float(v)) for v in [r.get("est", np.nan), *r.get("ci", [np.nan])])
 
 
 def ci(v, lev) -> str:
@@ -166,17 +184,17 @@ def real(R: Results) -> dict:
         lev = 100 * d.get("level", 0.95)
         sp = d["splits"]
         parts = [f"{n(sp[k]['S_vs_val']['est'])} for {SPLIT.get(k, k)} ({ci(sp[k]['S_vs_val']['ci'], lev)})"
-                 for k in SPLIT if k in sp and isinstance(sp[k].get("S_vs_val"), dict)]
+                 for k in SPLIT if k in sp and has(sp[k].get("S_vs_val"))]
         nb = max(v.get("basins", 0) for v in sp.values())
         s += (f"In CAMELS-US ({nb} basins), $\\Delta\\rho$ of the stress score against validation NSE at seed level was "
               f"{joined(parts)}. H2 held in {len(d.get('H2_splits', []))} of {len(sp)} splits, so Gate~2 "
               f"{'passed' if d.get('gate2_pass') else 'did not pass'}.")
-        el = [sp[k]["S_vs_elasticity"]["est"] for k in sp if isinstance(sp[k].get("S_vs_elasticity"), dict)]
+        el = [sp[k]["S_vs_elasticity"]["est"] for k in sp if has(sp[k].get("S_vs_elasticity"))]
         if el:
             s += f" Against the elasticity baseline, $\\Delta\\rho$ ranged from {n(min(el))} to {n(max(el))}."
         zoo = R.jsons("zoo_camels") if R.has("zoo_camels") else {}
         zp = [f"{n(v['zoo']['S_vs_val']['est'])} for {SPLIT.get(k.replace('zoo_', ''), k)}" for k, v in zoo.items()
-              if isinstance(v.get("zoo", {}).get("S_vs_val"), dict)]
+              if has(v.get("zoo", {}).get("S_vs_val"))]
         if zp:
             s += f" Across the 50-model zoo it was {joined(zp)}."
         out["nbasins"] = f"100 synthetic and {nb} real"
@@ -185,14 +203,17 @@ def real(R: Results) -> dict:
         lev = 100 * g.get("level", 0.95)
         es = g.get("extreme_seasons", {})
         parts = [f"{n(es[k]['S_vs_val']['est'])} at {k} level ({ci(es[k]['S_vs_val']['ci'], lev)})"
-                 for k in ("seed", "zoo", "architecture") if isinstance(es.get(k, {}).get("S_vs_val"), dict)]
+                 for k in ("seed", "zoo", "architecture") if has(es.get(k, {}).get("S_vs_val"))]
         kept = g.get("informativeness", {}).get("kept", [])
+        claim = g.get("claim")
+        ctext = ("the heat-only claim could not be tested" if claim == "not testable" else
+                 f"the heat-only score supports claim {claim}" if claim else "")
         s += (f" For hourly electricity demand, {len(kept)} test families were informative ({joined(kept)}); in the extreme "
-              f"seasons $\\Delta\\rho$ was {joined(parts)}, and Gate~3 {'passed' if g.get('gate3_pass') else 'did not pass'}"
-              f" (claim {g.get('claim', 'n.a.')}).")
+              f"seasons $\\Delta\\rho$ was {joined(parts)}. Gate~3 {'passed' if g.get('gate3_pass') else 'did not pass'}"
+              + (f", and {ctext}." if ctext else "."))
         ho = g.get("held_out_regions", {})
         hp = [f"{n(ho[k]['S_vs_val']['est'])} at {k} level" for k in ("seed", "zoo", "architecture")
-              if isinstance(ho.get(k, {}).get("S_vs_val"), dict)]
+              if has(ho.get(k, {}).get("S_vs_val"))]
         if hp:
             s += f" In held-out regions it was {joined(hp)}."
     if s:
@@ -254,17 +275,18 @@ def remedy(R: Results) -> dict:
             red = [p["reduction"] for p in f.get("per_scenario", {}).values()]
             if not red:
                 continue
-            rs = [f"{pct(x['est'])} (95\\% CI {pct(x['ci'][0])} to {pct(x['ci'][1])})" for x in red]
+            # reduction = 1 - stress / none, so the change in error is its negative
+            rs = [f"{spct(-x['est'])} (95\\% CI {spct(-x['ci'][1])} to {spct(-x['ci'][0])})" for x in red]
             h5 = f.get("H5", {})
-            parts.append(f"in {exp.replace('_', ' ')} ({fam.upper() if fam == 'lstm' else fam}), the stress penalty lowered "
-                         f"median out-of-distribution error by {joined(rs)} at a validation NSE "
+            parts.append(f"in {EXPERIMENT.get(exp, exp.replace('_', ' '))}, the stress penalty changed the median "
+                         f"out-of-distribution error by {joined(rs)} against no penalty, at a validation NSE "
                          f"{'within' if f['validation']['within'] else 'outside'} the tolerance, with H5 "
                          f"{'met' if h5 and all(v for v in h5.values() if v is not None) else 'not met'}")
             if fam == "lstm":
                 abstract.append(np.mean([x["est"] for x in red]))
     if parts:
         out["remedy"] = cite_fig("Across arms trained to the same validation NSE, " + "; ".join(parts), "fig:remedy")
-    if abstract:
+    if abstract and float(np.mean(abstract)) > 0:           # the abstract's sentence assumes a reduction
         out["abstractremedy"] = f"{100 * float(np.mean(abstract)):.0f}"
     return out
 

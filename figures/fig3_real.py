@@ -25,7 +25,7 @@ SPLITS = [("dsst", "Warmer, drier years"), ("humid_arid", "Humid to arid basins"
           ("prepost", "Later years")]
 BASE = [("water_balance", "Water balance"), ("input_gradient", "Input gradient"), ("elasticity", "Elasticity"),
         ("mc_dropout", "MC dropout"), ("ensemble_deviation", "Seed-median distance"), ("aline", "ALine-D")]
-LEVELS = [("seed", "seeds"), ("zoo", "model zoo"), ("architecture", "architectures")]
+LEVELS = [("seed", "seeds"), ("zoo", "zoo"), ("architecture", "architectures")]
 
 
 def _int(ax, y, r, color, marker, filled=True, label=None):
@@ -134,7 +134,7 @@ def panel_c(ax, R, fig):
 def panel_d(ax, R):
     g = R.json("gate3")
     rows = []
-    for shift, slab in (("extreme_seasons", "Extreme seasons"), ("held_out_regions", "Held-out regions")):
+    for shift, slab in (("extreme_seasons", "Seasons"), ("held_out_regions", "Regions")):
         for lev, llab in LEVELS:
             if lev in g.get(shift, {}):
                 rows.append((f"{slab}, {llab}", g[shift][lev]))
