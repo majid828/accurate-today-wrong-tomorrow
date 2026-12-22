@@ -109,6 +109,20 @@ def test_physical_model_has_zero_stress_penalty(tmp_path):
         assert float(resp._pulse(good, 30)) > 0.0
 
 
+def test_conservation_hinge(tmp_path):
+    """T1 alone (T4 and T8 dropped): a reservoir returning less water than c_max costs nothing, one returning
+    several times c_max costs something, and dropping T1 too removes that cost."""
+    rec = _record(years=14)
+    tr = _trainer(rec, tmp_path, seq=730)
+    cons = _constraints(rec, seq=730)
+    lo, hi = 0.5 * float(cons.const["c_max"].min()), 4.0 * float(cons.const["c_max"].max())
+    pulse = lambda c, drop: R.Penalty(tr, "stress", 1.0, cons, drop=drop, seed=3)._pulse(Reservoir(tr.scaler, c=c), 90)
+    with torch.no_grad():                           # the same seed draws the same pulse each time
+        assert float(pulse(lo, ("T4", "T8"))) < 1e-6
+        assert float(pulse(hi, ("T4", "T8"))) > 0.01
+        assert pulse(hi, ("T1", "T4", "T8")) is None
+
+
 def test_penalty_gradients_flow(tmp_path):
     rec = _record()
     tr = _trainer(rec, tmp_path)
