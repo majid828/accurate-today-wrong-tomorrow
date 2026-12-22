@@ -408,9 +408,9 @@ def mixed_model(g: dict) -> dict:
         import statsmodels.formula.api as smf
     except ImportError:
         return {"error": "statsmodels is not installed (pip install statsmodels)"}
-    C, K, N = g["F"].shape
+    n_cat, K, N = g["F"].shape          # not "C": patsy would take a local C for its C() in the formula
     rows = []
-    for c in range(C):
+    for c in range(n_cat):
         for k in range(K):
             for i in np.where(g["keep"][c])[0]:
                 rows.append(dict(basin=g["basins"][c], shift=SHIFTS[k], ood_err=1 - g["F"][c, k, i],

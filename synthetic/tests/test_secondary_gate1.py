@@ -127,3 +127,19 @@ def test_secondary_end_to_end(tmp_path):
     assert 0 <= g["auroc_catastrophe"]["S"] <= 1 or np.isnan(g["auroc_catastrophe"]["S"])
     assert "regret_top1" in g and "mixed_model" in g
     assert (tmp_path / "out" / "secondary.json").exists()
+
+
+def test_mixed_model_fits():
+    """The mixed model must fit, not return an error (a local variable named C once shadowed patsy's C())."""
+    pytest.importorskip("statsmodels")
+    rng = np.random.default_rng(0)
+    n_cat, K, N = 12, 3, 10
+    val = rng.uniform(0.7, 0.9, (n_cat, N))
+    S = rng.normal(size=(n_cat, N))
+    F = val[:, None, :] - 0.05 * S[:, None, :] - 0.1 * np.arange(K)[None, :, None] + rng.normal(0, 0.02, (n_cat, K, N))
+    g = dict(F=F, val=val, S=S, keep=np.ones((n_cat, N), bool), basins=[f"b{c:02d}" for c in range(n_cat)])
+    res = SG.mixed_model(g)
+    assert "error" not in res, res
+    assert res["n"] == n_cat * K * N
+    assert res["coef_S_per_sd"] > 0          # more violation, more future error, as built in
+    assert res["ci_S"][0] < res["coef_S_per_sd"] < res["ci_S"][1]

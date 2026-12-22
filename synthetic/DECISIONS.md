@@ -222,3 +222,8 @@ SHA-256 prefixes of the files this file refers to, at registration:
   PyTorch for expandable memory segments; `run_battery.sbatch` uses 2,048 too. The batch size only splits
   independent windows into chunks, so the battery is unchanged. No outcome had been analysed, and no rule
   changed.
+- 22 Dec 2026, bug fix (secondary, not deciding): the mixed model of section 6a returned an error on the
+  real runs instead of a fit: a local variable named `C` (the number of catchments) in
+  `secondary_gate1.mixed_model` hid patsy's `C()` in the formula `ood_err ~ S_z + id_err + C(shift)`.
+  The variable is renamed; the model, its data and its formula are unchanged. New test
+  `test_mixed_model_fits`. The primary decision does not use the mixed model.
