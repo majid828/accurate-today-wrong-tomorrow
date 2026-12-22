@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "synthetic" / "gate1_pipeline"))
 from run_queue import run_queue          # noqa: E402
 
 
-def jobs_for(step: str, exp_path: Path, device: str, limit: int | None = None) -> list[dict]:
+def jobs_for(step: str, exp_path: Path, device: str, limit: int | None = None, batch: int | None = None) -> list[dict]:
     exp = json.loads(exp_path.read_text())
     cfg_paths = [Path(p) for p in Path(exp["configs"]).read_text().split() if p.strip()]
     cfgs = [json.loads(p.read_text()) for p in cfg_paths]
@@ -36,9 +36,10 @@ def jobs_for(step: str, exp_path: Path, device: str, limit: int | None = None) -
     if step == "decompose":
         groups = sorted({f"{c['family']}_{c['size']}" for c in finished})
         return [dict(name=g, done=out / "decomp" / f"{g}.csv", on_success=None,
-                     cmd=py + ["zoo.jobs", "decompose", "--experiment", str(exp_path), "--group", g, "--device", device])
+                     cmd=py + ["zoo.jobs", "decompose", "--experiment", str(exp_path), "--group", g, "--device", device]
+                     + (["--batch", str(batch)] if batch else []))
                 for g in groups]
-    extra = ["--limit", str(limit)] if (limit and step == "battery") else []
+    extra = (["--limit", str(limit)] if (limit and step == "battery") else []) + (["--batch", str(batch)] if batch else [])
     return [dict(name=c["name"], done=out / step.replace("evaluate", "outcomes") / f"{c['name']}.csv", on_success=None,
                  cmd=py + ["zoo.jobs", step, "--experiment", str(exp_path), "--run", c["name"], "--device", device] + extra)
             for c in finished]
@@ -63,10 +64,11 @@ if __name__ == "__main__":
     ap.add_argument("--device", default="cuda:0", help="cuda:0 is each job's own GPU")
     ap.add_argument("--first", type=int)
     ap.add_argument("--limit", type=int, help="battery: placements per site and test (timing only)")
+    ap.add_argument("--batch", type=int, help="windows per forward pass for the model-based steps (default 1,024)")
     a = ap.parse_args()
     exp_path = a.experiment.resolve()
     os.environ["PYTHONPATH"] = os.pathsep.join([str(ROOT)] + [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p])
-    jobs = jobs_for(a.step, exp_path, a.device, a.limit)
+    jobs = jobs_for(a.step, exp_path, a.device, a.limit, a.batch if a.step != "train" else None)
     if a.first:
         jobs = jobs[:a.first]
     logs = Path(json.loads(exp_path.read_text())["out"]) / "logs" / a.step

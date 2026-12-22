@@ -25,7 +25,7 @@ from zoo.train import load_run, n_out_of
 
 class ZooModel:
     def __init__(self, run_dir: Path, epoch: int | None = None, sites: list[str] | None = None, device: str = "cpu",
-                 batch: int = 4096, cache_size: int = 4, clip: bool = False):
+                 batch: int = 1024, cache_size: int = 4, clip: bool = False):
         self.model, self.cfg, self.sc, meta, self.epoch = load_run(run_dir, epoch, device)
         self.dev, self.batch = torch.device(device), batch
         self.seq = int(self.cfg["seq"])

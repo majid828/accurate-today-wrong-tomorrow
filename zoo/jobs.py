@@ -96,9 +96,20 @@ def evaluate(exp: dict, run: str, device: str):
     _write(pd.DataFrame(rows), out / "outcomes" / f"{run}.csv")
 
 
+BATCH = 1024        # windows per forward pass; 4,096 can need 30 GB or more of GPU memory (run_queue --batch)
+
+
 def _model(exp, run, device, sites, cache_size=4):
     from zoo.wrapper import ZooModel
-    return ZooModel(Path(exp["run_dir"]) / run, sites=sites, device=device, cache_size=cache_size)
+    return ZooModel(Path(exp["run_dir"]) / run, sites=sites, device=device, cache_size=cache_size, batch=BATCH)
+
+
+def _peak(device: str) -> str:
+    """Peak GPU memory of this job, for choosing --per-gpu."""
+    import torch
+    if not str(device).startswith("cuda") or not torch.cuda.is_available():
+        return ""
+    return f", peak GPU memory {torch.cuda.max_memory_reserved() / 2**30:.1f} GB"
 
 
 def _run_battery(ad, model, inputs, const, pl, ch):
@@ -120,7 +131,7 @@ def battery(exp: dict, run: str, device: str, limit: int | None = None):
     tab.insert(0, "run", run)
     tab["basin"] = [sites[c] for c in tab["catchment"]]
     _write(tab, Path(exp["out"]) / "battery" / f"{run}.csv")
-    print(f"{run}: epoch {m.epoch}, {len(tab)} rows, {time.time() - t:.0f} s")
+    print(f"{run}: epoch {m.epoch}, {len(tab)} rows, {time.time() - t:.0f} s{_peak(device)}")
 
 
 def baselines(exp: dict, run: str, device: str):
@@ -221,7 +232,9 @@ if __name__ == "__main__":
     ap.add_argument("--group")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--batch", type=int, default=BATCH, help="windows per forward pass (GPU memory)")
     a = ap.parse_args()
+    BATCH = a.batch
     exp = json.loads(a.experiment.read_text())
     if a.step == "evaluate":
         evaluate(exp, a.run, a.device)
