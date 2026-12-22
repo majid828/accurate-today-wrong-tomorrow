@@ -18,4 +18,4 @@ RUN=${RUN%/}
 # activate the environment that has neuralhydrology, for example:
 # source ~/miniconda3/bin/activate nh
 python run_battery.py --run "${RUN}" --phase0 "${PHASE0}" --outcomes gate1_outcomes.csv \
-    --device cuda:0 --batch 8192 --out "battery/$(basename "${RUN}").csv"
+    --device cuda:0 --batch 2048 --out "battery/$(basename "${RUN}").csv"

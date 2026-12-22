@@ -123,6 +123,7 @@ def run_queue(jobs: list[dict], gpus: list[str], per_gpu: int, log_dir: Path, po
             while todo and free:
                 job, slot = todo.pop(0), free.pop(0)
                 env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(slots[slot]))
+                env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")   # less fragmentation
                 logf = open(log_dir / f"{job['name']}.log", "w")
                 proc = subprocess.Popen(job["cmd"], stdout=logf, stderr=subprocess.STDOUT, env=env, cwd=HERE)
                 running[slot] = (job, proc, time.time(), logf)
@@ -184,7 +185,8 @@ if __name__ == "__main__":
     ap.add_argument("--baselines-dir", type=Path, default=HERE / "baselines")
     ap.add_argument("--decomp-dir", type=Path, default=HERE / "decomp")
     ap.add_argument("--device", default="cuda:0", help="for the battery; cuda:0 is the job's own GPU")
-    ap.add_argument("--batch", type=int, default=8192, help="LSTM windows per forward pass in the battery")
+    ap.add_argument("--batch", type=int, default=2048,
+                    help="LSTM windows per forward pass in the battery (8192 needs about 30 GB of GPU memory)")
     ap.add_argument("--limit", type=int, help="battery: placements per catchment and test (timing only; "
                     "use a separate --battery-dir so the timing tables are not taken as finished)")
     a = ap.parse_args()

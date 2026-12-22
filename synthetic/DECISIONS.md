@@ -217,3 +217,8 @@ SHA-256 prefixes of the files this file refers to, at registration:
   marker was rerun unchanged, with its registered config and seed; the final pass ran 122 trainings
   with no failure, and all 480 finished. No outcome had been computed, failed attempts' folders are
   ignored (runs are taken from the finish markers), and no rule changed.
+- 22 Dec 2026, operational: the first battery timing on dualearth1 ran out of GPU memory at 8,192
+  windows per forward pass (about 30 GB per pass). `run_queue.py` now passes 2,048 by default and asks
+  PyTorch for expandable memory segments; `run_battery.sbatch` uses 2,048 too. The batch size only splits
+  independent windows into chunks, so the battery is unchanged. No outcome had been analysed, and no rule
+  changed.
