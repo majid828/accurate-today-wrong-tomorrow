@@ -211,3 +211,9 @@ SHA-256 prefixes of the files this file refers to, at registration:
 - 21 Dec 2026, operational: `ist.py` (721695a445b413fc) gains per-site start-day masks for placements
   (`allowed`, `sites`), used by the CAMELS-US splits and the remedy, and loses two unused variables;
   `tests/test_ist.py` still shows that it reproduces `stress_tests.run_battery` exactly. Not used by Gate 1.
+- 21 Dec 2026, operational: during Gate 1 training the shared system disk of dualearth1 filled, and
+  trainings that started then failed (nine logs show "No space left on device"; the queue's list of
+  failed jobs also holds earlier failures). After space was freed, every training without a finish
+  marker was rerun unchanged, with its registered config and seed; the final pass ran 122 trainings
+  with no failure, and all 480 finished. No outcome had been computed, failed attempts' folders are
+  ignored (runs are taken from the finish markers), and no rule changed.
